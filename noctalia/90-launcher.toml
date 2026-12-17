@@ -5,4 +5,4 @@ search_position = "top"
 default_view = "all"
 show_icons = true
 app_grid = true
-colorize_icons = true
+colorize_icons = false
