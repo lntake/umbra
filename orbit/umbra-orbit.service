@@ -1,0 +1,7 @@
+[Unit]
+Description=Umbra Orbit palette watcher
+PartOf=umbriel-session.target
+[Service]
+ExecStart=/usr/bin/python3 /home/intake/Projects/umbra/orbit/portal.py watch
+Restart=on-failure
+RestartSec=5

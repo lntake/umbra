@@ -1,6 +1,6 @@
 [general]
 mod_key = "Super"
-autostart = ["noctalia"]
+autostart = ["noctalia", "systemctl --user start umbra-orbit.service"]
 show_cheatsheet = false
 [environment]
 LANG = "en_GB.UTF-8"
@@ -157,3 +157,6 @@ border_width = 0
 corner_radius = 0
 shadow = false
 blur = false
+
+[include.optional]
+files = ["~/.config/umbriel/noctalia.toml"]

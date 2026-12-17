@@ -1,0 +1,222 @@
+"""Umbra Orbit integration. Install as ~/Projects/umbra/orbit/portal.py."""
+from pathlib import Path
+import os,sys,subprocess as sp,fcntl,json,re,hashlib,time,tomllib,shutil
+home=Path.home()
+base=Path(__file__).resolve().parent
+repo=base.parent
+cfg=Path(os.getenv('XDG_CONFIG_HOME') or home/'.config')
+image=home/'.cache/orbit-wallpaper-engine/DP-3.png'
+ctl=home/'.local/bin/orbit-wallpaper-control'
+unit='orbit-wallpaper-engine.service'
+wrapper=Path('/usr/bin/omarchy-theme-set-browser-policy')
+hook=home/'Projects/omarchy-cachyos/config/omarchy/hooks/theme-set.d/helium-browser'
+policy=Path('/etc/chromium/policies/managed/color.json')
+color=cfg/'noctalia/umbra-accent.hex'
+state=home/'.local/state/umbra-orbit'
+state.mkdir(parents=True,exist_ok=True)
+def require(ok,msg):
+    if not ok: raise RuntimeError(msg)
+def run(*a):
+    return sp.check_output(a,text=True,timeout=90).strip()
+def lock(name):
+    f=(state/name).open('a')
+    fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    return f
+def session():
+    return 'umbriel' in os.getenv('XDG_CURRENT_DESKTOP','').lower().split(':')
+def rgb(s):
+    s=s.strip().lower().removeprefix('#')
+    require(re.fullmatch('[a-f0-9]{6}',s),'Expected six-digit RGB')
+    return s
+def existing():
+    return rgb(json.loads(policy.read_text())['BrowserThemeColor'])
+def helium(restore=False):
+    if not restore and not session(): return
+    with lock('browser.lock'):
+        old=state/'original.hex'
+        current=existing()
+        value=rgb((old if restore else color).read_text())
+        if not old.exists(): old.write_text(current)
+        if current==value: return
+        run(wrapper,value)
+        require(existing()==value,'Check Helium policy helper')
+        run('bash',hook)
+import random, tempfile
+def api(*args):
+    p=sp.run([ctl,*args],text=True,capture_output=True,timeout=120)
+    try: data=json.loads(p.stdout)
+    except ValueError: raise RuntimeError(p.stderr or p.stdout or 'Orbit did not return JSON')
+    if p.returncode or not data.get('ok'):
+        raise RuntimeError(str(data.get('error',data)))
+    return data
+
+def installed():
+    names=api('shader','list-installed','--json')['shaders']
+    require(all(isinstance(n,str) and Path(n).name==n and n.endswith('.frag') for n in names),'Unexpected shader list')
+    return list(dict.fromkeys(['wave.frag']+sorted(names,key=str.casefold)))
+
+def rotation(names):
+    path=base/'favorites.txt'
+    if not path.exists(): return names
+    entries=[s.strip() for s in path.read_text().splitlines() if s.strip() and not s.strip().startswith('#')]
+    return [s for s in dict.fromkeys(entries) if s in names]
+
+def show():
+    names=installed()
+    active=rotation(names)
+    print('Rotation (+), excluded (-)')
+    for n in names: print('+' if n in active else '-',n)
+    print('Order:',', '.join(active))
+
+def cycle(step):
+    with lock('cycle.lock'):
+        names=installed()
+        choices=rotation(names)
+        d=api('config','get','--json')
+        require(not d.get('pending_changes'),'Finish pending changes in Orbit settings first')
+        key='ORBIT_WALLPAPER_SHADER'
+        current=d['settings'][key]['value'] or 'wave.frag'
+        if step is None:
+            require(len(sys.argv)==3,'Usage: portal.py use wave.frag')
+            selected=sys.argv[2]
+            require(selected in names,'Unknown local shader: '+selected)
+        else:
+            require(len(choices)>=2,'Choose at least two shaders in orbit/favorites.txt')
+            if step==0: selected=random.choice([n for n in choices if n!=current])
+            elif current in choices: selected=choices[(choices.index(current)+step)%len(choices)]
+            else: selected=choices[0 if step>0 else -1]
+        print(current,'->',selected,flush=True)
+        if current==selected: return
+        staged=api('config','set',key,selected)
+        require(staged.get('pending_changes')==[key],'Check pending settings in Orbit before applying')
+        api('config','apply')
+        status=api('status','--json')
+        require(status['shader']['active']==selected and status['readiness']=='ready',str(status))
+        print('Orbit ready:',selected)
+
+def alacritty():
+    path=cfg/'alacritty/alacritty.toml'
+    require(path.is_file() and not path.is_symlink(),'Check Alacritty config path')
+    src=path.read_text()
+    doc=tomllib.loads(src)
+    imports=doc.get('general',{}).get('import',doc.get('import',[]))
+    for entry in imports:
+        theme=Path(os.path.expandvars(entry)).expanduser()
+        if not theme.is_absolute(): theme=path.parent/theme
+        if 'noctalia' in str(theme).lower() and theme.is_file():
+            colors=tomllib.loads(theme.read_text()).get('colors',{})
+            if all(colors.get(k) for k in ('primary','normal','bright')): break
+    else: raise RuntimeError('No complete Noctalia import yet. Check Settings > Templates > Alacritty. No change made.')
+    new=re.sub(r'(?ms)^\[colors\.(?:primary|normal|bright)\][^\n]*\n.*?(?=^\[|\Z)','',src)
+    expected=tomllib.loads(src)
+    for k in ('primary','normal','bright'): expected['colors'].pop(k,None)
+    require(tomllib.loads(new)==expected,'Unexpected change. No edits made.')
+    if new==src: return print('No hardcoded palette remains')
+    backup=state/('alacritty-'+str(time.time_ns())+'.toml')
+    shutil.copy2(path,backup)
+    print('Backup:',backup)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as t: t.write(new.encode())
+    os.replace(t.name,path)
+
+def sync():
+    data=image.read_bytes()
+    require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)>25000,'DP-3 snapshot missing or likely black')
+    target=state/('orbit-'+hashlib.sha256(data).hexdigest()[:16]+'.png')
+    if not target.exists():
+        temp=target.with_suffix('.tmp')
+        temp.write_bytes(data)
+        os.replace(temp,target)
+    target.touch()
+    print(run('noctalia','msg','wallpaper-set',target),flush=True)
+    for p in sorted(state.glob('orbit-*.png'),key=lambda p:p.stat().st_mtime_ns,reverse=True)[6:]:
+        if p!=target: p.unlink(missing_ok=True)
+def watch():
+    require(session(),'Only launch from Umbriel')
+    with lock('watch.lock'):
+        run('systemctl','--user','start',unit)
+        last=None
+        while True:
+            try:
+                stamp=image.stat().st_mtime_ns
+                if stamp!=last:
+                    time.sleep(1)
+                    if stamp!=image.stat().st_mtime_ns: continue
+                    sync()
+                    last=stamp
+            except Exception as e:
+                print(e,file=sys.stderr,flush=True)
+                time.sleep(5)
+            time.sleep(1)
+def stage():
+    require(base==home/'Projects/umbra/orbit','Install as ~/Projects/umbra/orbit/portal.py')
+    require(wrapper.is_file() and hook.is_file(),'Check existing Omarchy wrapper and helium-browser hook before setup')
+    print('Current browser colour:',existing())
+    a=repo/'umbriel/config.toml'
+    b=repo/'umbriel/bindings.toml'
+    text=a.read_text()
+    bindings=b.read_text()
+    require('portal.py' not in text+bindings and '[include.optional]' not in text,'Already staged or custom includes present')
+    require('autostart = ["noctalia"]' in text,'Review existing autostart')
+    text=text.replace('autostart = ["noctalia"]','autostart = ["noctalia", "systemctl --user start umbra-orbit.service"]')
+    text+='\n[include.optional]\nfiles = ["~/.config/umbriel/noctalia.toml"]\n'
+    for k,arg in [('Right','next'),('Left','prev')]:
+        bindings+=f'\n"Mod+Alt+{k}" = {{ action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py {arg}", repeat = false }}\n'
+    main=tomllib.loads(text)
+    keys=tomllib.loads(bindings)['keybinds']
+    require(not main['keybinds'].keys() & keys.keys(),'Conflicting bindings')
+    require('ORBIT_WALLPAPER_SKIP_INTRO=1' in (base/'renderer.env').read_text(),'Keep the verified skip-intro setting')
+    (base/'accent.in').write_text('{{ colors.primary.default.hex }}\n')
+    (base/'95-umbra.toml').write_text(f"""[wallpaper]
+enabled = false
+[theme]
+source = "wallpaper"
+wallpaper_scheme = "m3-content"
+[theme.templates.user.umbra_helium]
+input_path = "{base}/accent.in"
+output_path = "$XDG_CONFIG_HOME/noctalia/umbra-accent.hex"
+post_hook = "python3 {base}/portal.py helium"
+""")
+    (base/'95-umbra.conf').write_text(f"""[Unit]
+PartOf=umbriel-session.target
+[Service]
+UnsetEnvironment=ORBIT_WALLPAPER_DISABLE_SNAPSHOTS PS3_WAVE_DISABLE_SNAPSHOTS
+EnvironmentFile={base}/renderer.env
+""")
+    (base/'umbra-orbit.service').write_text(f"""[Unit]
+Description=Umbra Orbit palette watcher
+PartOf=umbriel-session.target
+[Service]
+ExecStart=/usr/bin/python3 {base}/portal.py watch
+Restart=on-failure
+RestartSec=5
+""")
+    a.write_text(text)
+    b.write_text(bindings)
+def links():
+    return [(base/'95-umbra.conf',cfg/'systemd/user'/f'{unit}.d/95-umbra.conf'),(base/'95-umbra.toml',cfg/'noctalia/95-umbra.toml'),(base/'umbra-orbit.service',cfg/'systemd/user/umbra-orbit.service')]
+def activate():
+    require(session(),'Run in Umbriel')
+    for src,dst in links():
+        require(src.exists() and (not os.path.lexists(dst) or dst.resolve()==src),'Inspect '+str(dst))
+    for src,dst in links():
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        if not dst.exists(): dst.symlink_to(src)
+    run('systemctl','--user','daemon-reload')
+    run('systemctl','--user','restart','umbra-orbit.service')
+def detach():
+    sp.run(['systemctl','--user','stop','umbra-orbit.service'])
+    for src,dst in links():
+        if dst.is_symlink() and dst.resolve()==src: dst.unlink()
+    run('systemctl','--user','daemon-reload')
+    if (state/'original.hex').exists(): helium(True)
+if __name__=='__main__':
+    try:
+        cmd=sys.argv[1]
+        {'stage':stage,'activate':activate,'detach':detach,'sync':sync,'watch':watch,'helium':helium,
+         'list':show,'use':lambda:cycle(None),'random':lambda:cycle(0),'alacritty':alacritty,'next':lambda:cycle(1),'prev':lambda:cycle(-1)}[cmd]()
+    except BlockingIOError: pass
+    except Exception as e:
+        print(e,file=sys.stderr)
+        if shutil.which('notify-send') and sys.argv[1] in ('next','prev','random'):
+            sp.run(['notify-send','Umbra',str(e)[:200]])
+        sys.exit(1)
