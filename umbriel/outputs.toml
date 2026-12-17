@@ -1,1 +1,24 @@
-# Run python desktop.py capture inside Plasma before deployment.
+[general]
+xwayland_primary_output = "DP-3"
+
+[output."HDMI-A-1"]
+mode = "3440x1440@99.982"
+position = [2560, 0]
+scale = 1.0
+workspaces = 10
+cyclic_workspaces = true
+
+[output."DP-3"]
+mode = "3440x1440@180.0"
+position = [2560, 1440]
+scale = 1.0
+workspaces = 10
+cyclic_workspaces = true
+focus_at_startup = true
+
+[output."DP-2"]
+mode = "2560x1440@143.998"
+position = [0, 1440]
+scale = 1.0
+workspaces = 10
+cyclic_workspaces = true
