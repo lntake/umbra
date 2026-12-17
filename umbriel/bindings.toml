@@ -19,3 +19,5 @@
 "Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav", repeat = false }
 
 "Mod+D" = { action = "spawn noctalia msg dock-toggle", repeat = false }
+
+"Mod+Ctrl+S" = { action = "spawn grim - | wl-copy --type image/png && notify-send -a Umbra Screenshot \"All monitors copied to clipboard\"", repeat = false }
