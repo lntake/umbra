@@ -7,3 +7,11 @@
 "Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr'
 
 "Mod+E" = "spawn luciole"
+
+"Mod+Alt+Right" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py next", repeat = false }
+
+"Mod+Alt+Left" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py prev", repeat = false }
+
+"Mod+Alt+W" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py random", repeat = false }
+
+"Mod+Ctrl+W" = { action = "spawn $HOME/.local/bin/orbit-wallpaper-settings", repeat = false }
