@@ -7,3 +7,9 @@ wallpaper_scheme = "m3-content"
 input_path = "/home/intake/Projects/umbra/orbit/accent.in"
 output_path = "$XDG_CONFIG_HOME/noctalia/umbra-accent.hex"
 post_hook = "python3 /home/intake/Projects/umbra/orbit/portal.py helium"
+
+[theme.templates]
+
+enable_builtin_templates = true
+
+builtin_ids = ["umbriel", "alacritty", "luciole"]

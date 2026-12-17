@@ -159,4 +159,4 @@ shadow = false
 blur = false
 
 [include.optional]
-files = ["~/.config/umbriel/noctalia.toml"]
+files = ["noctalia.toml"]
