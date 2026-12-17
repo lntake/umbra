@@ -1,0 +1,7 @@
+# Wallpaper-adaptive system tray icons
+[shell]
+app_icon_color = "primary"
+
+[widget.tray]
+colorize_icons = true
+icon_type = "default"
