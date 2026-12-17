@@ -4,7 +4,7 @@ root = Path(__file__).resolve().parent
 os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
-files = ["umbriel/outputs.toml","noctalia/90-launcher.toml","umbriel/config.toml"]
+files = ["umbriel/outputs.toml","noctalia/90-launcher.toml","umbriel/personal.py","umbriel/bindings.toml","umbriel/config.toml"]
 def run(*a, **kw):
     return sp.check_output(a,text=True,**kw)
 def require(cond,msg):
@@ -35,7 +35,9 @@ def copy(src,dst):
         t.write(src.read_bytes())
     os.replace(t.name,dst)
 def validate():
-    for f in files: tomllib.loads(Path(f).read_text())
+    for f in files:
+        if f.endswith(".toml"): tomllib.loads(Path(f).read_text())
+        else: compile(Path(f).read_text(), f, "exec")
     require('output' in tomllib.loads(Path(files[0]).read_text()),'Capture monitors in Plasma first')
     print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(root))))
 def deploy():
