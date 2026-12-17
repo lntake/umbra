@@ -3,12 +3,12 @@ mod_key = "Super"
 autostart = ["noctalia"]
 show_cheatsheet = false
 [environment]
-LANG = "sv_SE.UTF-8"
-LANGUAGE = "sv_SE:sv"
-LC_MESSAGES = "sv_SE.UTF-8"
+LANG = "en_GB.UTF-8"
+LANGUAGE = "en_GB:en"
+LC_MESSAGES = "en_GB.UTF-8"
 
 [include]
-files = ["outputs.toml"]
+files = ["outputs.toml", "bindings.toml"]
 
 [input.keyboard]
 layout = "se"
