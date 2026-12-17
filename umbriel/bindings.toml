@@ -1,7 +1,7 @@
 # Personal shortcuts. Keep these chords out of the parent configuration.
 [keybinds]
 "Mod+Shift+O" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" obsidian'
-"Mod+Shift+S" = "spawn omasnap"
-"Alt+Shift+S" = "spawn omasnap --editor overlay"
+"Mod+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py"'
+"Alt+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" --editor overlay'
 "Mod+Alt+P" = 'spawn pkill -x -u "$(id -u)" hyprpicker || hyprpicker -a'
 "Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr'
