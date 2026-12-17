@@ -158,7 +158,7 @@ def stage():
     require('portal.py' not in text+bindings and '[include.optional]' not in text,'Already staged or custom includes present')
     require('autostart = ["noctalia"]' in text,'Review existing autostart')
     text=text.replace('autostart = ["noctalia"]','autostart = ["noctalia", "systemctl --user start umbra-orbit.service"]')
-    text+='\n[include.optional]\nfiles = ["~/.config/umbriel/noctalia.toml"]\n'
+    text+='\n[include.optional]\nfiles = ["noctalia.toml"]\n'
     for k,arg in [('Right','next'),('Left','prev')]:
         bindings+=f'\n"Mod+Alt+{k}" = {{ action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py {arg}", repeat = false }}\n'
     main=tomllib.loads(text)
