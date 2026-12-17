@@ -15,3 +15,7 @@
 "Mod+Alt+W" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py random", repeat = false }
 
 "Mod+Ctrl+W" = { action = "spawn $HOME/.local/bin/orbit-wallpaper-settings", repeat = false }
+
+"Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav", repeat = false }
+
+"Mod+D" = { action = "spawn noctalia msg dock-toggle", repeat = false }

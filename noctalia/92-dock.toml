@@ -1,0 +1,33 @@
+# Umbra minimalist dock
+[dock]
+enabled = true
+position = "bottom"
+icon_size = 34
+main_axis_padding = 10
+cross_axis_padding = 5
+item_spacing = 5
+background_opacity = 0.70
+compositor_blur = true
+border_width = 0.0
+shadow = true
+icon_shadow = false
+radius = 14
+concave_edge_corners = false
+margin_edge = 8
+margin_ends = 0
+show_running = true
+show_instance_count = false
+show_dots = true
+colorize_icons = false
+auto_hide = false
+smart_auto_hide = false
+reserve_space = false
+layer = "top"
+active_scale = 1.0
+inactive_scale = 0.95
+active_opacity = 1.0
+inactive_opacity = 0.90
+magnification = true
+magnification_scale = 1.15
+launcher_position = "start"
+launcher_icon = "grid-dots"
