@@ -1,0 +1,73 @@
+# Umbriel on CachyOS
+
+Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment copies three committed TOML files. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.
+
+## From Plasma, in fish
+
+    git init -b main
+    git add .
+    git commit -m 'Add Umbriel and Noctalia baseline'
+    python desktop.py capture
+    git diff -- umbriel/outputs.toml
+
+Verify the three connector names, positions, refresh rates and primary output. Capture reads only enabled KDE outputs and writes only the repository copy. Mirroring and rotation require manual setup. No HDR, VRR, tearing or scaling overrides beyond KDE's recorded scale. Correct outputs.toml if necessary.
+
+    git add umbriel/outputs.toml
+    git commit -m 'Use current Plasma display layout'
+    locale -a | grep -i sv_SE
+    pacman -Sp --needed (cat packages.txt)
+
+If Swedish is missing, uncomment sv_SE.UTF-8 UTF-8 in /etc/locale.gen with sudoedit and run sudo locale-gen. Leave the system default unchanged. Review pacman conflicts before accepting anything. Use a fully updated system.
+
+    sudo pacman -S --needed (cat packages.txt)
+    fish check.fish
+    python desktop.py validate
+
+Kitty is for stock Umbriel's Super+Return. The deployed binding uses Alacritty. Stock session may initially use US input. Log out and choose Umbriel in PlasmaLogin. Skip optional global theming or greeter setup. No reboot required.
+
+## Inside Umbriel
+
+    cd ~/Projects/umbra
+    python desktop.py deploy
+
+Log out and back into Umbriel for startup and language changes. If stock settings don't offer a terminal, open Alacritty from the launcher. If needed deploy from KDE instead. Confirm with:
+
+    locale
+    umbriel outputs
+    umbriel config validate
+    fish check.fish
+
+Settings saved in Noctalia's GUI can override 90-launcher.toml values. Inspect ~/.local/state/noctalia/settings.toml if needed. Noctalia settings apply wherever you run Noctalia. LANG and LANGUAGE are published to the user manager during the managed session. An inherited LC_ALL overrides LANG. Avoid running multiple simultaneous graphical sessions for the same user.
+
+## Shortcuts
+
+Super+K displays the live bindings. See umbriel/config.toml for every command.
+Super+Space and Super+Alt+Space open the same searchable grid. Super+Ctrl+Space opens Control Center. Super+Escape opens the power menu. Super+Ctrl+Escape requests compositor logout. Super+Ctrl+L locks. Super+Comma opens settings.
+Super+Return opens Alacritty. Super+Shift+F opens Luciole without changing KDE's default file associations. Super+Shift+B starts Helium or tries the system browser desktop file.
+Super+W/Q closes, T floats, J flips split, L cycles layouts, F toggles fullscreen, Ctrl+Super+F toggles windowed fullscreen and Alt+Super+F maximizes. O pins, M minimizes floating windows. Super+S toggles scratchpad, Super+Alt+S moves a window in or out.
+Super+arrows focus across screens. Add Shift to swap within a layout, Shift+Ctrl to move a window between screens or Shift+Alt to move the workspace. Super+1–0 selects one of ten spaces per output. Add Shift to move a window and Alt+Shift to send silently. Tab cycles, Shift+Tab reverses and Ctrl+Tab goes back, all with Super.
+Super+Shift+Escape toggles shortcut passthrough for the focused game. Press again to recover shortcuts. Print opens screenshot annotation.
+This maps core Omarchy actions. Pinning, grouping, resizing and maximization follow Umbriel semantics. No destructive close-all, synthetic clipboard keys, Omarchy scripts, Quake console or complete web-app collection.
+
+## Gaming
+
+Start Steam or Battle.net normally. Test WoW at native resolution on the intended monitor and confirm the XWayland primary in outputs.toml. Compare fullscreen and borderless before adding wrappers. The portal handles screen sharing. Keep KDE's portal. Check Mesa, RADV and both Vulkan loader architectures with check.fish. A missing package may have an alternative provider on CachyOS. Do not remove working drivers. No forced SDL, Wine, Proton or Gamescope variables.
+If a privileged dialog fails, check for a running polkit authentication agent. Avoid starting a second one. If none is present and /usr/lib/polkit-kde-authentication-agent-1 exists, add that path as another autostart entry in [general].
+
+## Updates and recovery
+
+Edit the repository, inspect git diff, commit, then repeat python desktop.py deploy. Local changes to destination files will be backed up and overwritten. Keep this repo private if adding personal configuration. Backups reside in ~/.local/state/umbra-backups by default.
+
+    cd ~/Projects/umbra
+    python desktop.py rollback
+
+Rollback restores the three destination files from just before the latest deploy, removing ones that were absent. It leaves packages and Noctalia's GUI state intact. Run from Plasma or a TTY, then log back in. For a known Git version, restore the desired files with git restore --source=<commit> -- umbriel noctalia, inspect, commit and deploy.
+
+## References
+
+https://omarchy.org/manual/hotkeys/
+https://docs.noctalia.dev/umbriel/configuration/
+https://docs.noctalia.dev/umbriel/actions/
+https://docs.noctalia.dev/noctalia/compositor-settings/umbriel/
+https://docs.noctalia.dev/noctalia/v5.8.0/launcher/
+https://wiki.archlinux.org/title/Vulkan

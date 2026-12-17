@@ -1,0 +1,146 @@
+[general]
+mod_key = "Super"
+autostart = ["noctalia"]
+show_cheatsheet = false
+[environment]
+LANG = "sv_SE.UTF-8"
+LANGUAGE = "sv_SE:sv"
+LC_MESSAGES = "sv_SE.UTF-8"
+
+[include]
+files = ["outputs.toml"]
+
+[input.keyboard]
+layout = "se"
+
+[layout]
+mode = "dwindle"
+
+[appearance]
+border_width = 2
+corner_radius = 10
+
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-.*|notification|dock|panel|attached-panel|osd)$"
+blur = true
+blur_ignore_alpha = 0.6
+blur_optimized = false
+
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]Noctalia$"
+default_floating = true
+default_size = [1020, 900]
+
+[keybinds]
+"Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Alt+Tab" = "spawn noctalia msg window-switcher hold"
+"Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse"
+"Print" = "spawn noctalia msg screenshot-annotate"
+"XF86AudioRaiseVolume" = "spawn noctalia msg volume-up"
+"XF86AudioLowerVolume" = "spawn noctalia msg volume-down"
+"XF86AudioMute" = "spawn noctalia msg volume-mute"
+"XF86AudioMicMute" = "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+"XF86AudioPlay" = "spawn playerctl play-pause"
+"XF86AudioNext" = "spawn playerctl next"
+"XF86AudioPrev" = "spawn playerctl previous"
+"Mod+0" = "workspace-switch --index 10"
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+Space" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Alt+Space" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Escape" = "spawn noctalia msg panel-toggle session"
+"Mod+Ctrl+V" = "spawn noctalia msg panel-toggle clipboard"
+"Mod+Ctrl+Space" = "spawn noctalia msg panel-toggle control-center"
+"Mod+Ctrl+L" = "spawn noctalia msg session lock"
+"Mod+Comma" = "spawn noctalia msg settings-toggle"
+"Mod+Return" = "spawn alacritty"
+"Mod+Alt+Return" = "spawn alacritty -e tmux"
+"Mod+Shift+F" = "spawn luciole"
+"Mod+Shift+T" = "spawn alacritty -e btop"
+"Mod+Shift+N" = "spawn kate"
+"Mod+Shift+Q" = "spawn kcalc"
+"Mod+Shift+A" = "spawn xdg-open https://chatgpt.com"
+"Mod+K" = "cheatsheet-toggle"
+"Mod+W" = "window-close"
+"Mod+Q" = "window-close"
+"Mod+M" = "window-minimize"
+"Mod+Shift+Ctrl+M" = "window-restore-minimized"
+"Mod+T" = "window-toggle-floating"
+"Mod+J" = "layout-toggle-split"
+"Mod+O" = "window-toggle-pinned"
+"Mod+L" = "workspace-set-layout toggle dwindle stacking scrolling"
+"Mod+Alt+L" = "workspace-set-layout toggle dwindle scrolling stacking"
+"Mod+F" = "window-toggle-fullscreen"
+"Mod+Alt+F" = "window-toggle-maximize"
+"Mod+Ctrl+F" = "window-toggle-windowed-fullscreen"
+"Mod+Tab" = "workspace-next"
+"Mod+Shift+Tab" = "workspace-previous"
+"Mod+Ctrl+Tab" = "workspace-focus-last"
+"Mod+S" = "scratchpad-toggle"
+"Mod+Alt+S" = "window-toggle-scratchpad"
+"Mod+G" = "column-toggle-tabbed"
+"Mod+Alt+Tab" = "column-focus-tab-next"
+"Mod+Shift+Alt+Tab" = "column-focus-tab-previous"
+"Mod+WheelUp" = "workspace-previous"
+"Mod+WheelDown" = "workspace-next"
+"Mod+Ctrl+Escape" = "session-quit"
+"Mod+Ctrl+O" = "overview-toggle"
+"Mod+minus" = "window-modify-primary-extent +0.05"
+"Mod+equal" = "window-modify-primary-extent -0.05"
+"Mod+Shift+minus" = "window-modify-secondary-extent -0.05"
+"Mod+Shift+equal" = "window-modify-secondary-extent +0.05"
+"Mod+Shift+B" = "spawn if command -v helium >/dev/null; then helium; else gio launch /usr/share/applications/$(xdg-settings get default-web-browser); fi"
+"Mod+Shift+Return" = "spawn if command -v helium >/dev/null; then helium; else gio launch /usr/share/applications/$(xdg-settings get default-web-browser); fi"
+"Mod+Left" = "window-focus-or-output-left"
+"Mod+Shift+Left" = "window-swap-left"
+"Mod+Shift+Ctrl+Left" = "window-move-to-output-left"
+"Mod+Shift+Alt+Left" = "workspace-move-to-output-left"
+"Mod+Right" = "window-focus-or-output-right"
+"Mod+Shift+Right" = "window-swap-right"
+"Mod+Shift+Ctrl+Right" = "window-move-to-output-right"
+"Mod+Shift+Alt+Right" = "workspace-move-to-output-right"
+"Mod+Up" = "window-focus-or-output-up"
+"Mod+Shift+Up" = "window-swap-up"
+"Mod+Shift+Ctrl+Up" = "window-move-to-output-up"
+"Mod+Shift+Alt+Up" = "workspace-move-to-output-up"
+"Mod+Down" = "window-focus-or-output-down"
+"Mod+Shift+Down" = "window-swap-down"
+"Mod+Shift+Ctrl+Down" = "window-move-to-output-down"
+"Mod+Shift+Alt+Down" = "workspace-move-to-output-down"
+"Mod+Shift+1" = "window-move-to-workspace --index 1"
+"Mod+Shift+Alt+1" = "window-move-to-workspace-silent --index 1"
+"Mod+Alt+1" = "column-focus-tab 1"
+"Mod+Shift+2" = "window-move-to-workspace --index 2"
+"Mod+Shift+Alt+2" = "window-move-to-workspace-silent --index 2"
+"Mod+Alt+2" = "column-focus-tab 2"
+"Mod+Shift+3" = "window-move-to-workspace --index 3"
+"Mod+Shift+Alt+3" = "window-move-to-workspace-silent --index 3"
+"Mod+Alt+3" = "column-focus-tab 3"
+"Mod+Shift+4" = "window-move-to-workspace --index 4"
+"Mod+Shift+Alt+4" = "window-move-to-workspace-silent --index 4"
+"Mod+Alt+4" = "column-focus-tab 4"
+"Mod+Shift+5" = "window-move-to-workspace --index 5"
+"Mod+Shift+Alt+5" = "window-move-to-workspace-silent --index 5"
+"Mod+Alt+5" = "column-focus-tab 5"
+"Mod+Shift+6" = "window-move-to-workspace --index 6"
+"Mod+Shift+Alt+6" = "window-move-to-workspace-silent --index 6"
+"Mod+Shift+7" = "window-move-to-workspace --index 7"
+"Mod+Shift+Alt+7" = "window-move-to-workspace-silent --index 7"
+"Mod+Shift+8" = "window-move-to-workspace --index 8"
+"Mod+Shift+Alt+8" = "window-move-to-workspace-silent --index 8"
+"Mod+Shift+9" = "window-move-to-workspace --index 9"
+"Mod+Shift+Alt+9" = "window-move-to-workspace-silent --index 9"
+"Mod+Shift+0" = "window-move-to-workspace --index 10"
+"Mod+Shift+Alt+0" = "window-move-to-workspace-silent --index 10"
