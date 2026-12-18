@@ -4,7 +4,9 @@ root = Path(__file__).resolve().parent
 os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
-files = ["umbriel/outputs.toml","noctalia/90-launcher.toml","umbriel/personal.py","umbriel/bindings.toml","umbriel/config.toml"]
+base_files = ["umbriel/outputs.toml", "umbriel/personal.py", "umbriel/bindings.toml", "umbriel/config.toml"]
+fragments = sorted(x.relative_to(root).as_posix() for x in (root/"noctalia").glob("*.toml"))
+files = [base_files[0], *fragments, *base_files[1:]]
 def run(*a, **kw):
     return sp.check_output(a,text=True,**kw)
 def require(cond,msg):
@@ -40,30 +42,76 @@ def validate():
         else: compile(Path(f).read_text(), f, "exec")
     require('output' in tomllib.loads(Path(files[0]).read_text()),'Capture monitors in Plasma first')
     print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(root))))
+def safe_destination(f):
+    path = Path(f)
+    require(f in base_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
+            and str(path) == f), f"Invalid backup path {f}")
+    dest = cfg/path
+    require(not dest.parent.is_symlink(), f"Review directory {dest.parent}")
+    require(not dest.exists() or dest.is_file(), f"Review {dest}")
+    return dest
+
 def deploy():
-    require(os.getuid()!=0,'Run as your desktop user')
-    require(not run('git','status','--porcelain').strip(),'Commit changes first')
-    for f in files: run('git','ls-files','--error-unmatch',f)
-    require('sv_se.utf8' in run('locale','-a').lower().splitlines(),'Generate sv_SE.UTF-8 first')
+    require(os.getuid()!=0, "Run as your desktop user")
+    require(not run("git","status","--porcelain").strip(), "Commit changes first")
+    require("noctalia/94-polkit.toml" in files, "Missing polkit configuration")
+    for f in files:
+        run("git","--literal-pathspecs","ls-files","--error-unmatch","--",f)
+        require(Path(f).is_file() and not Path(f).is_symlink()
+                and not Path(f).parent.is_symlink(), f"Review source {f}")
+    require("sv_se.utf8" in run("locale","-a").lower().splitlines(), "Generate sv_SE.UTF-8 first")
     validate()
+    managed = {}
+    for f in files:
+        dest = safe_destination(f)
+        if dest.is_symlink():
+            require(f in fragments and dest.resolve() == root/f, f"Review symlink {dest}")
+            print("Keeping existing link", dest)
+            continue
+        require(dest.resolve() != root/f, "Configuration points at checkout")
+        managed[f] = dest.exists()
     state.mkdir(parents=True,exist_ok=True)
-    backup=Path(tempfile.mkdtemp(dir=state))
-    for f in files:
-        dest=cfg/f
-        require(not dest.is_symlink() and not dest.parent.is_symlink(),f'Review symlink {dest}')
-        if dest.exists(): copy(dest,backup/f)
-    (backup/'commit').write_text(run('git','rev-parse','HEAD'))
-    (state/'latest').write_text(backup.name)
-    print('Backup',backup)
-    for f in files: copy(Path(f),cfg/f)
-    print(run('umbriel','config','validate'))
+    backup = Path(tempfile.mkdtemp(dir=state))
+    for f, exists in managed.items():
+        if exists:
+            copy(cfg/f, backup/f)
+    (backup/"manifest.json").write_text(json.dumps(managed, indent=2))
+    (backup/"commit").write_text(run("git","rev-parse","HEAD"))
+    pointer = backup/"pointer"
+    pointer.write_text(backup.name)
+    os.replace(pointer, state/"latest")
+    print("Backup", backup)
+    for f in managed:
+        copy(Path(f), cfg/f)
+    print(run("umbriel","config","validate"))
+
 def rollback():
-    backup=state/(state/'latest').read_text().strip()
-    require((backup/'commit').is_file(),'No backup')
-    for f in files:
-        if (backup/f).exists(): copy(backup/f,cfg/f)
-        else: (cfg/f).unlink(missing_ok=True)
-    print('Restored',backup)
+    name = (state/"latest").read_text().strip()
+    require(re.fullmatch(r"tmp[a-zA-Z0-9_-]+", name), "Invalid backup name")
+    backup = state/name
+    require(not backup.is_symlink() and (backup/"commit").is_file(), "No backup")
+    manifest = backup/"manifest.json"
+    if manifest.is_file():
+        managed = json.loads(manifest.read_text())
+        require(isinstance(managed, dict) and managed, "Invalid manifest")
+    else:
+        # Legacy backups cannot distinguish absent files from unmanaged ones.
+        print("Legacy backup. Restoring saved files only.")
+        managed = {f: True for f in [*base_files, "noctalia/90-launcher.toml"]
+                   if (backup/f).is_file()}
+    for f, exists in managed.items():
+        dest = safe_destination(f)
+        require(not dest.is_symlink() and dest.resolve() != root/f, f"Review {dest}")
+        saved = backup/f
+        require(type(exists) is bool and not saved.is_symlink()
+                and not saved.parent.is_symlink() and saved.is_file() == exists,
+                f"Invalid backup entry {f}")
+    for f, exists in managed.items():
+        if exists:
+            copy(backup/f, cfg/f)
+        else:
+            (cfg/f).unlink(missing_ok=True)
+    print("Restored", backup)
 if __name__=='__main__':
     cmd=sys.argv[1:]
     if cmd==['capture']:
