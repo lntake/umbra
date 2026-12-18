@@ -1,6 +1,6 @@
 # Umbriel on CachyOS
 
-Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment copies three committed TOML files. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.
+Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment manages Umbriel files and committed top-level Noctalia TOML fragments. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.
 
 ## From Plasma, in fish
 
@@ -52,7 +52,27 @@ This maps core Omarchy actions. Pinning, grouping, resizing and maximization fol
 ## Gaming
 
 Start Steam or Battle.net normally. Test WoW at native resolution on the intended monitor and confirm the XWayland primary in outputs.toml. Compare fullscreen and borderless before adding wrappers. The portal handles screen sharing. Keep KDE's portal. Check Mesa, RADV and both Vulkan loader architectures with check.fish. A missing package may have an alternative provider on CachyOS. Do not remove working drivers. No forced SDL, Wine, Proton or Gamescope variables.
-If a privileged dialog fails, check for a running polkit authentication agent. Avoid starting a second one. If none is present and /usr/lib/polkit-kde-authentication-agent-1 exists, add that path as another autostart entry in [general].
+
+## Noctalia and authentication
+
+Install polkit from packages.txt. Noctalia provides the graphical agent.
+Commit top-level noctalia/*.toml files before deploying. Defaults include
+90-launcher, 92-dock, 93-icons and 94-polkit. Orbit remains optional.
+Exact links to the corresponding Noctalia source are left live and excluded
+from rollback. Git changes affect these links immediately. Other destination
+links block deployment. Removing a source does not prune previously copied files.
+
+Run python desktop.py validate, then python desktop.py deploy as your user.
+Log back in and test pkexec /usr/bin/id and Shelly. Expect uid=0 after
+authorization. If no prompt appears, check systemctl status polkit and
+Noctalia Privacy & Security. GUI settings in the Noctalia state directory
+override defaults. Keep only one agent active. No KDE agent is required.
+Reported working on CachyOS with Noctalia 5.8.0 and polkit 128 via GUI.
+The installer requires Python 3.11+, Git, Umbriel and the Swedish locale.
+Run python tests/portable.py for isolated filesystem tests with simulated
+locale and compositor checks. Verify real hardware separately before release.
+If deployment fails after printing a backup, inspect the error and roll back
+before retrying. Only the latest backup is selected automatically.
 
 ## Updates and recovery
 
@@ -61,7 +81,7 @@ Edit the repository, inspect git diff, commit, then repeat python desktop.py dep
     cd ~/Projects/umbra
     python desktop.py rollback
 
-Rollback restores the three destination files from just before the latest deploy, removing ones that were absent. It leaves packages and Noctalia's GUI state intact. Run from Plasma or a TTY, then log back in. For a known Git version, restore the desired files with git restore --source=<commit> -- umbriel noctalia, inspect, commit and deploy.
+Rollback follows the latest backup manifest. It restores overwritten files and removes files created by that deployment, including subsequent local edits. Save any edits first. Legacy backups restore only saved files, leaving other paths alone. It leaves packages and Noctalia's GUI state intact. Run from Plasma or a TTY, then log back in. For a known Git version, restore the desired files with git restore --source=<commit> -- umbriel noctalia, inspect, commit and deploy.
 
 ## References
 

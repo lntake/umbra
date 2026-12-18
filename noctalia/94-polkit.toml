@@ -1,0 +1,4 @@
+# Native graphical authentication through Noctalia
+[shell]
+polkit_agent = true
+polkit_colorize_icons = true

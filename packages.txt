@@ -16,3 +16,4 @@ gvfs
 gvfs-smb
 wl-clipboard
 vulkan-tools
+polkit
