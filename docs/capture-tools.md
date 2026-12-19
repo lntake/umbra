@@ -1,45 +1,25 @@
-# Capture tools
+# Noctalia capture
 
-Umbriel 1.1.0 owns the shortcuts. Noctalia 5.8.0 exposes color-pick,
-screenshot-region and screenshot-annotate in noctalia msg --help. Use those
-by default. Omasnap remains optional for smart capture, overlay and pins.
+Umbriel 1.1 owns shortcuts. Noctalia 5.8 provides capture, editing and colour
+selection through IPC. The native editor was selected after a live region
+trial. Use the existing Umbra deployment and Noctalia session. No provider
+selection, external screenshot editor or compatibility commands are needed.
 
-| Shortcut | Native | Omasnap |
-| --- | --- | --- |
-| Super+Alt+P | Noctalia hex picker | Noctalia hex picker |
-| Super+Shift+S | Region | Smart capture |
-| Alt+Shift+S | Annotate | Overlay editor |
+| Shortcut | Behaviour |
+| --- | --- |
+| Super+Shift+S | Select a region and open the editor |
+| Alt+Shift+S | Annotate the frozen desktop |
+| Super+Ctrl+S | Copy all monitors as one image without saving a file |
+| Super+Alt+P | Pick a colour and copy its hex value |
 
-Keep existing Print, all-monitor, OCR and pin rules. No global PATH changes.
-No additional picker package is required.
+Keep the independent OCR path with grim, slurp, Tesseract, English and
+Swedish language data and wl-clipboard. Floating pins have no guaranteed
+native equivalent. Existing Print bindings are unchanged.
 
-Run python -B desktop.py deploy as the desktop user from a clean checkout.
-Answer the screenshot prompt or pass --screenshots native or --screenshots
-omasnap. Existing Omasnap bindings default to yes, new installations to no.
-Unattended runs use the same defaults. The installed bindings carry the choice.
-For personal provisioning on a new host explicitly pass --screenshots omasnap.
-Use validate --screenshots omasnap to check the generated configuration.
-
-No packages are installed or removed. Omasnap requires /usr/bin/omasnap,
-the executable adapter in scripts/omasnap and its two compatibility links.
-Keep the checkout accessible. Missing dependencies during selection result in
-native bindings. Re-select Omasnap after installing dependencies.
-
-For a customized desktop run the following from the checkout.
-
-    python -B desktop.py capture-tools --screenshots omasnap
-
-This updates only three recognized live bindings, validates with Umbriel and
-prints a separate backup directory. Use --screenshots native for compatibility
-failures. Missing binary or adapter at launch uses native capture. Cancellation
-or editor errors do not launch a second capture. Restore bindings.toml from
-the printed backup to the Umbriel config directory and validate to undo a
-targeted change. Full deploy uses the normal desktop.py rollback manifest.
-
-Run tests/test_capture_tools.py, tests/test_layout.py and tests/portable.py
-with Python 3.11+. Verify the picked hex on the clipboard, cancellation,
-both capture keys and a pinned capture. Check native mode and return to the
-preferred provider. Simulated tests do not verify Wayland UI.
+Run python -B tests/test_capture_tools.py and python -B desktop.py validate.
+On upgrade back up live bindings and config. Merge the four actions, remove
+the obsolete pin rule, validate with umbriel config validate and test both
+editors, cancellation, clipboard image and hex output. Restore both saved
+files and the previous package if reverting to the old adapter.
 
 [Noctalia IPC](https://docs.noctalia.dev/noctalia/v5.8.0/ipc/media-and-ui/)
-and [Umbriel bindings](https://docs.noctalia.dev/umbriel/keybinds/).
