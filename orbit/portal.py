@@ -18,10 +18,10 @@ def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 def run(*a):
     return sp.check_output(a,text=True,timeout=90).strip()
-def lock(name):
+def lock(name, *, wait=False):
     f=(state/name).open('a')
     try:
-        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        fcntl.flock(f,fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         f.close()
         raise
@@ -74,6 +74,7 @@ def show():
 
 def cycle(step):
     with lock('cycle.lock'):
+        require(not static_record.exists(), 'Resume animation first')
         names=installed()
         choices=rotation(names)
         d=api('config','get','--json')
@@ -124,6 +125,7 @@ def fps_notify(message):
 def fps(action):
     cycling = action == 'cycle'
     with lock('cycle.lock'):
+        require(not static_record.exists(), 'Resume animation first')
         before = renderer_id()
         original, shader = fps_snapshot()
         require(before == renderer_id(), 'Renderer changed during inspection')
@@ -192,7 +194,119 @@ def alacritty():
     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as t: t.write(new.encode())
     os.replace(t.name,path)
 
-def sync():
+static_record = state / 'static.json'
+
+def layer():
+    value = run('noctalia', 'msg', 'config-get', 'wallpaper.enabled')
+    require(value in ('true', 'false'), 'Unknown wallpaper state')
+    return value == 'true'
+
+def set_layer(enabled):
+    run('noctalia', 'msg', 'config-set', 'wallpaper.enabled', str(enabled).lower())
+    require(layer() == enabled, 'Wallpaper layer change unconfirmed')
+
+def wallpaper():
+    from PIL import Image
+    path = Path(run('noctalia', 'msg', 'wallpaper-get'))
+    require(path.parent == state and not path.is_symlink(), 'Expected Umbra snapshot')
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    require(path.name == f'orbit-{digest}.png', 'Snapshot hash mismatch')
+    with Image.open(path, formats=['PNG']) as png:
+        png.load()
+        require(png.convert('RGB').getbbox() and png.convert('RGBA').getchannel('A').getbbox(),
+                'Empty or transparent snapshot')
+    return str(path)
+
+def ready_settings():
+    status = api('status', '--json')
+    outputs = status['outputs']
+    require(status['readiness'] == 'ready' and
+            outputs['active_surfaces'] == outputs['count'] > 0, 'Waiting for Orbit outputs')
+    target, shader = fps_snapshot()
+    return dict(fps=float(target), shader=shader)
+
+def service_state():
+    return run('systemctl', '--user', 'show', unit, '-p', 'ActiveState', '--value')
+
+def freeze():
+    require(not static_record.exists() and not layer(), 'Check animation status first')
+    require(service_state() == 'active', 'Renderer must be running')
+    original = ready_settings()
+    snapshot = wallpaper()
+    delay = float(run('noctalia', 'msg', 'config-get', 'wallpaper.transition_duration'))
+    require(0 <= delay <= 30000, 'Unexpected transition duration')
+    with tempfile.NamedTemporaryFile(dir=state, mode='w', delete=False) as out:
+        json.dump(dict(original=original, snapshot=snapshot), out)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, static_record)
+    try:
+        set_layer(True)
+        time.sleep(delay / 1000 + 1)
+        require(ready_settings() == original and layer() and wallpaper() == snapshot,
+                'Wallpaper or renderer changed')
+        run('systemctl', '--user', 'stop', unit)
+        require(service_state() == 'inactive' and layer(), 'Static mode unconfirmed')
+    except Exception:
+        print('Static switch failed. Attempting to restore animation.', file=sys.stderr)
+        resume()
+        raise
+
+def resume():
+    require(static_record.exists(), 'No Umbra static record')
+    saved = json.loads(static_record.read_text())
+    run('systemctl', '--user', 'start', unit)
+    deadline = time.monotonic() + 75
+    while True:
+        try:
+            current = ready_settings()
+            break
+        except RuntimeError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
+    require(current == saved['original'], 'Shader or FPS changed. Inspect Orbit before recovery')
+    if layer():
+        set_layer(False)
+    static_record.unlink()
+
+def animation(action):
+    require(session(), 'Run in Umbriel')
+    with lock('cycle.lock'):
+        toggle = action == 'toggle'
+        if toggle:
+            action = 'on' if static_record.exists() else 'off'
+        if action == 'off':
+            freeze()
+        elif action == 'on':
+            resume()
+        else:
+            require(action == 'status', 'Use animation status, off, on or toggle')
+        observed = service_state(), layer(), static_record.exists()
+        print('Renderer', observed[0], 'Noctalia wallpaper', observed[1],
+              'static record', observed[2])
+        if action != 'status':
+            expected = ('inactive', True, True) if action == 'off' else ('active', False, False)
+            require(observed == expected, 'Unexpected animation state. Check animation status')
+    if toggle:
+        fps_notify('Wallpaper animation ' + action)
+
+def watcher_start():
+    with lock('cycle.lock', wait=True):
+        if static_record.exists():
+            saved = json.loads(static_record.read_text())
+            if layer() and wallpaper() == saved['snapshot']:
+                return
+            resume()
+        else:
+            run('systemctl','--user','start',unit)
+
+def sync(*, wait=False):
+    with lock('cycle.lock', wait=wait):
+        if not static_record.exists():
+            sync_image()
+
+def sync_image():
     data=image.read_bytes()
     require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)>25000,'DP-3 snapshot missing or likely black')
     target=state/('orbit-'+hashlib.sha256(data).hexdigest()[:16]+'.png')
@@ -207,15 +321,19 @@ def sync():
 def watch():
     require(session(),'Only launch from Umbriel')
     with lock('watch.lock'):
-        run('systemctl','--user','start',unit)
+        watcher_start()
         last=None
         while True:
             try:
+                if static_record.exists():
+                    last = None
+                    time.sleep(2)
+                    continue
                 stamp=image.stat().st_mtime_ns
                 if stamp!=last:
                     time.sleep(1)
                     if stamp!=image.stat().st_mtime_ns: continue
-                    sync()
+                    sync(wait=True)
                     last=stamp
             except Exception as e:
                 print(e,file=sys.stderr,flush=True)
@@ -286,6 +404,10 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'animation':
+            require(len(sys.argv) == 3, 'Use animation status, off, on or toggle')
+            animation(sys.argv[2])
+            sys.exit(0)
         if cmd == 'fps':
             require(len(sys.argv) == 3, 'Use fps status, fps cycle, fps 30 or fps 60')
             fps(sys.argv[2])
@@ -293,12 +415,18 @@ if __name__=='__main__':
         {'stage':stage,'activate':activate,'detach':detach,'sync':sync,'watch':watch,'helium':helium,
          'list':show,'use':lambda:cycle(None),'random':lambda:cycle(0),'alacritty':alacritty,'next':lambda:cycle(1),'prev':lambda:cycle(-1)}[cmd]()
     except BlockingIOError:
+        if sys.argv[1:] == ['animation', 'toggle']:
+            fps_notify('Orbit busy. Retry when idle.')
+        if sys.argv[1] in ('animation', 'watch'):
+            sys.exit('Orbit busy. Retry when idle.')
         if sys.argv[1] == 'fps':
             if sys.argv[2:] == ['cycle']:
                 fps_notify('Orbit busy. Retry when idle.')
             sys.exit('Orbit busy. Retry when idle.')
     except Exception as e:
         print(e,file=sys.stderr)
+        if sys.argv[1:] == ['animation', 'toggle']:
+            fps_notify('Animation switch unverified. Check animation status.')
         if sys.argv[1:] == ['fps', 'cycle']:
             fps_notify('FPS switch unverified. Check Orbit settings.')
         if shutil.which('notify-send') and sys.argv[1] in ('next','prev','random'):

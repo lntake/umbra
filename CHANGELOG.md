@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added Static wallpaper mode with Super+Alt+A, optional notifications and watcher restart support. See [Orbit animation](docs/orbit-animation.md).
+
+
 - Added Orbit 30/60 FPS cycling with Super+Ctrl+Alt+A, optional notifications and recovery records. See [Orbit FPS](docs/orbit-fps.md).
 
 
