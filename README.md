@@ -2,33 +2,48 @@
 
 Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment manages Umbriel files and committed top-level Noctalia TOML fragments. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.
 
-## From Plasma, in fish
+## Choose a display layout
 
-    git init -b main
-    git add .
-    git commit -m 'Add Umbriel and Noctalia baseline'
-    python desktop.py capture
-    git diff -- umbriel/outputs.toml
+Review umbriel/outputs.toml before deployment. The default still uses that
+tracked file. If it describes another machine, supply a separate regular
+file with Umbriel [output."connector"] tables. No private repository is
+required. See docs/hardware-capture.md for inventory and live comparison.
+A detected.toml inventory cannot be used as a monitor layout.
 
-Verify the three connector names, positions, refresh rates and primary output. Capture reads only enabled KDE outputs and writes only the repository copy. Mirroring and rotation require manual setup. No HDR, VRR, tearing or scaling overrides beyond KDE's recorded scale. Correct outputs.toml if necessary.
+From fish, set layout to your own file and run the same option on every
+deployment. Paths are relative to the calling directory. For the bundled
+layout omit --monitors and its value from both commands.
 
-    git add umbriel/outputs.toml
-    git commit -m 'Use current Plasma display layout'
-    locale -a | grep -i sv_SE
+    set layout ~/Projects/umbra-hosts/hosts/example/monitors.toml
+    python -B desktop.py validate --monitors "$layout"
+
+The installer stages managed files in a temporary directory for external
+validation. Optional local includes outside the managed set are excluded.
+Validation checks configuration syntax and primary references. It does
+not verify connected hardware. Check positions, scale, refresh and primary
+before continuing. With Umbriel running, compare the live layout using
+python -B scripts/capture_hardware.py --check-monitors "$layout".
+
+The legacy python desktop.py capture command requires Plasma and
+kscreen-doctor and rewrites tracked umbriel/outputs.toml. Use it only
+for intentional updates to that file. Keep personal profiles private.
+
+## Setup
+
+Review packages on a fully updated system. Verify the session language
+against locale -a and the keyboard layout separately. No specific locale
+is enforced by desktop.py. The installer does not change either setting.
+
     pacman -Sp --needed (cat packages.txt)
-
-If Swedish is missing, uncomment sv_SE.UTF-8 UTF-8 in /etc/locale.gen with sudoedit and run sudo locale-gen. Leave the system default unchanged. Review pacman conflicts before accepting anything. Use a fully updated system.
-
     sudo pacman -S --needed (cat packages.txt)
     fish check.fish
-    python desktop.py validate
 
 Kitty is for stock Umbriel's Super+Return. The deployed binding uses Alacritty. Stock session may initially use US input. Log out and choose Umbriel in PlasmaLogin. Skip optional global theming or greeter setup. No reboot required.
 
 ## Inside Umbriel
 
     cd ~/Projects/umbra
-    python desktop.py deploy
+    python desktop.py deploy --monitors "$layout"
 
 Log out and back into Umbriel for startup and language changes. If stock settings don't offer a terminal, open Alacritty from the launcher. If needed deploy from KDE instead. Confirm with:
 
@@ -51,7 +66,7 @@ This maps core Omarchy actions. Pinning, grouping, resizing and maximization fol
 
 ## Gaming
 
-Start Steam or Battle.net normally. Test WoW at native resolution on the intended monitor and confirm the XWayland primary in outputs.toml. Compare fullscreen and borderless before adding wrappers. The portal handles screen sharing. Keep KDE's portal. Check Mesa, RADV and both Vulkan loader architectures with check.fish. A missing package may have an alternative provider on CachyOS. Do not remove working drivers. No forced SDL, Wine, Proton or Gamescope variables.
+Start Steam or Battle.net normally. Test WoW at native resolution on the intended monitor and confirm the XWayland primary in outputs.toml. Compare fullscreen and borderless before adding wrappers. The portal handles screen sharing. Keep KDE's portal. Check Mesa, RADV and both Vulkan loader architectures with fish check.fish --radeon-gaming. A missing package may have an alternative provider on CachyOS. Do not remove working drivers. No forced SDL, Wine, Proton or Gamescope variables.
 
 ## Noctalia and authentication
 
@@ -62,13 +77,15 @@ Exact links to the corresponding Noctalia source are left live and excluded
 from rollback. Git changes affect these links immediately. Other destination
 links block deployment. Removing a source does not prune previously copied files.
 
-Run python desktop.py validate, then python desktop.py deploy as your user.
+Validate and deploy as your user with the same layout selection each time.
 Log back in and test pkexec /usr/bin/id and Shelly. Expect uid=0 after
 authorization. If no prompt appears, check systemctl status polkit and
 Noctalia Privacy & Security. GUI settings in the Noctalia state directory
 override defaults. Keep only one agent active. No KDE agent is required.
 Reported working on CachyOS with Noctalia 5.8.0 and polkit 128 via GUI.
-The installer requires Python 3.11+, Git, Umbriel and the Swedish locale.
+The installer requires Python 3.11+, Git and Umbriel. Run python -B tests/test_layout.py
+for simulated external layout deployment and recovery. Confirm with real
+Umbriel before deploying. Clean Arch laptop installation is unverified.
 Run python tests/portable.py for isolated filesystem tests with simulated
 locale and compositor checks. Verify real hardware separately before release.
 If deployment fails after printing a backup, inspect the error and roll back
@@ -76,7 +93,7 @@ before retrying. Only the latest backup is selected automatically.
 
 ## Updates and recovery
 
-Edit the repository, inspect git diff, commit, then repeat python desktop.py deploy. Local changes to destination files will be backed up and overwritten. Keep this repo private if adding personal configuration. Backups reside in ~/.local/state/umbra-backups by default.
+Edit the repository, inspect git diff, commit, then repeat deployment with the same layout selection. Local changes to destination files will be backed up and overwritten. Keep this repo private if adding personal configuration. Backups reside in ~/.local/state/umbra-backups by default.
 
     cd ~/Projects/umbra
     python desktop.py rollback
