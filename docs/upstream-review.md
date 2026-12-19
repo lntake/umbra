@@ -1,0 +1,82 @@
+# Umbra upstream review
+
+19 December 2026 · v0.3.0 development · Arch family
+
+This is a decision record, not a deployment. Baseline evidence includes the
+initial checkout archive, deployment and bindings patches, fish functions,
+hardware script, Orbit portal and CLI tests, and live desktop reports through
+the animation shortcut. The last confirmed Git HEAD was 6c4050e plus local
+animation changes. Reconcile archived files with the actual branch before
+removing anything. Shell observations cover Noctalia 5.8.0, Umbriel 1.1.0,
+Luciole 1.2.0 and Orbit control API v1. Umbriel links track current upstream.
+Confirm commands and schemas on the installed build.
+
+## Decision record for future changes
+
+Use this in existing documentation or a commit body. Keep it proportional.
+
+- Behaviour and affected files
+- Umbriel version, capability and evidence
+- Noctalia version, capability and evidence
+- Other provider and unmet requirement
+- Native setting, adapter, retained fallback or retirement, with reason
+- Verification, migration of user state, rollback and retest trigger
+
+Do not paste serials, private paths, raw IPC dumps, plugin state or secrets.
+A native feature with the same name may differ in behaviour. Test parity.
+
+## Display, hardware and session
+
+| Area | Decision and verification |
+|---|---|
+| Generic displays | Change the generic installer to allow automatic outputs. Current layout validation requires a nonempty output table. Keep strict validation for explicitly supplied profiles. Test a clean home with no profile, an explicit profile and an existing customized layout. Preserve live settings and recovery. |
+| Hardware capture | Keep optional Linux inventory, redaction and profile comparison. Avoid boot-time scans or runtime decisions driven by old snapshots. Leave drivers, input, scaling and hotplug to Umbriel. Keep Radeon gaming diagnostics opt-in. |
+| Output parser | Prefer Umbriel outputs JSON after verifying installed schema. Filter enabled connectors, whitelist fields, compare refresh in integer mHz and keep text compatibility until tests pass. Disabled and sleeping outputs differ. Never persist full output identity. |
+| Output events | Test Umbriel IPC outputs subscriptions, reconnect and initial state. Ignore focus-only updates. Do not select wallpaper by pointer focus or XWayland primary. Display events do not prove a new Orbit PNG exists. |
+| KDE import | Keep kscreen-doctor as an explicit migration option only. Avoid writing the tracked generic layout on ordinary installs. Preserve the existing KDE session, login manager, bootloader and EFI. |
+| Workspaces, input and shortcuts | Use native Umbriel bindings, includes, window rules, startup and validation. Keep one definition per chord. Native cheatsheet is the baseline. Searchable community help stays optional with consent. Verify search, included files and descriptions before changing that choice. |
+| Session startup | Check Umbriel session target and service lifecycle before adding autostart entries. Keep a single owner for each service. Test login, logout, watcher restart and unrelated sessions. |
+
+Sources · [outputs](https://docs.noctalia.dev/umbriel/outputs/) · [IPC](https://docs.noctalia.dev/umbriel/ipc/) · [keybinds](https://docs.noctalia.dev/umbriel/keybinds/)
+
+## Shell, applications and appearance
+
+| Area | Decision and verification |
+|---|---|
+| Launcher, dock, bar, widgets, clipboard, notifications and session controls | Retain Noctalia components and IPC. Preserve personal choices. Do not build replacements. Compare media and microphone actions against existing playerctl and wpctl behaviour before reducing packages. |
+| Colour picker | First substitution candidate. Compare noctalia msg color-pick with hyprpicker across monitors, clipboard format, cancellation and repeated presses. Keep the existing binding until verified. |
+| Screenshots | Use native capture and annotation as a generic baseline. Keep Omasnap optional for its established workflow. Test smart selection, pinning, multi-monitor scaling and clipboard handling. Check native OCR and bilingual recognition before retiring the Tesseract path. Scope compatibility commands to Omasnap only. |
+| App launch and discovery | Keep Luciole and user-selected apps as choices. Check app-ID targeting and native focus-or-launch parity before changing the Obsidian helper. Keep appids as optional dock diagnostics only. Prefer the system default browser generically, with Helium opt-in. |
+| Authentication | Use Noctalia's polkit agent in Umbriel. Verify one agent after fresh login. Preserve other sessions' agents. |
+| Themes | Use built-in Alacritty, Luciole and Umbriel templates where supported. Treat removal of conflicting terminal colours as a backed-up migration only. Check native browser support before retaining any custom hook. Isolate the existing machine-wide Helium policy from generic deployment. |
+| Preferences and plugins | Use Noctalia TOML fragments and built-in plugin management. GUI state wins. Keep curated private preferences separate. Test lists, missing widgets, plugin IDs and updates in a clean home. Review each community source before recommending it. Skip declined dependencies. Never copy raw settings.toml or manage the plugin cache. |
+
+Sources · [configuration](https://docs.noctalia.dev/noctalia/v5.8.0/configuration/) · [IPC and picker](https://docs.noctalia.dev/noctalia/v5.8.0/ipc/media-and-ui/) · [screenshots](https://docs.noctalia.dev/noctalia/v5.8.0/desktop/screenshots/) · [plugins](https://docs.noctalia.dev/noctalia/v5.8.0/plugins/) · [templates](https://docs.noctalia.dev/noctalia/v5.8.0/theming/app-theming/) · [polkit](https://docs.noctalia.dev/noctalia/v5.8.0/getting-started/faq/)
+
+## Orbit and power
+
+| Area | Decision and verification |
+|---|---|
+| Static backgrounds | Noctalia owns per-output assignment, transitions, static rotation and palette generation. The global wallpaper-set call writes every connected output and default. Preserve existing per-monitor choices before using it. Test per-output restoration, unplug and stale files. |
+| Animated backgrounds | Orbit owns rendering, shader catalog, settings, target FPS and its service. Use its upstream installer and control API. The optional Noctalia launcher opens settings. Recheck upstream features before adding a second controller. |
+| Portal | Keep the verified 30/60 switch and static handoff while no equivalent full transaction is verified. Preserve pending settings, lock, snapshot validation, all-output readiness and recovery. Test fresh login while static and a failed renderer start. Current watcher restart testing does not cover login. |
+| Watcher | Replace the fixed connector assumption first. Check for native snapshot notifications before changing polling. Retain the bridge until palette updates and static mode work together. Keep the last valid wallpaper during output changes and do not write when unchanged. |
+| Favourites | Fish fav and portal both interpret favourites. Check Orbit support first. Otherwise share one parser and user-owned writable file outside Git, with a reversible import of existing entries. Static image rotation is a different operation. |
+| ThinkPad power | Use existing UPower and power-profile services where available. Check shell hooks before writing automation. Keep any adapter limited to translating user preferences into Orbit actions. Test AC changes, missing providers, suspend, manual overrides and undocking. No battery thresholds chosen yet. |
+| Lock and greeter | Prefer Noctalia lock and supported greeter sync on the intended ThinkPad only. Check requirements and authentication. Use validated wallpaper-only assets. Preserve the desktop login setup. Do not enable passwordless sync as a default. |
+
+Sources · [Orbit](https://github.com/CleanShirtUK/orbit-wallpaper-engine) · [wallpaper](https://docs.noctalia.dev/noctalia/v5.8.0/desktop/wallpaper/) · [power](https://docs.noctalia.dev/noctalia/control-center/) · [lock and greeter](https://docs.noctalia.dev/noctalia/v5.8.0/lockscreen/)
+
+## Deployment and release
+
+Keep Umbra's cross-component validation, backups, owned-file manifest,
+rollback and recovery tests. Delegate package installation to Arch tools and
+service management to systemd. Avoid new package, plugin and synchronization
+managers. Use optional presets and explicit host overrides. Test generic
+installation without private files, a second deployment, upgrade and rollback.
+Inspect the actual checkout for stale scripts, absolute paths and dependencies
+before removal. Review private history separately before public release.
+
+First trials in order are native colour picking, structured output discovery,
+then automatic generic display configuration. Verify each separately and keep
+the working desktop untouched during trials.
