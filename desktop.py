@@ -53,106 +53,15 @@ def validate(source=None):
             "Primary output must reference a configured connector")
     print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(source))))
 
-BINDINGS = "umbriel/bindings.toml"
-ADAPTER = root / "scripts/omasnap/omasnap-umbriel.py"
-OMA = Path("/usr/bin/omasnap")
-CAPTURE = ("Mod+Shift+S", "Alt+Shift+S")
-PICKER = "Mod+Alt+P"
-
-def oma_available():
-    paths = [OMA, ADAPTER]
-    for name in ("hyprctl", "omarchy-notification-send"):
-        link = ADAPTER.parent / "compat" / name
-        if not link.is_symlink() or link.resolve() != ADAPTER:
-            return False
-    return all(p.is_file() and os.access(p, os.X_OK) for p in paths)
-
-def choose_capture(choice, live):
-    default = "native"
-    if live.is_file() and not live.is_symlink():
-        keys = tomllib.loads(live.read_text()).get("keybinds", {})
-        if all("omasnap-umbriel.py" in str(keys.get(k, "")) for k in CAPTURE):
-            default = "omasnap"
-    if choice is None and sys.stdin.isatty():
-        while True:
-            answer = input("Use optional Omasnap for screenshots? "
-                           + ("[Y/n] " if default == "omasnap" else "[y/N] ")).strip().lower()
-            if answer in ("", "y", "yes", "n", "no"):
-                choice = default if not answer else ("omasnap" if answer.startswith("y") else "native")
-                break
-    choice = choice or default
-    if choice == "omasnap" and not oma_available():
-        print("Omasnap or its adapter is unavailable. Using Noctalia.", file=sys.stderr)
-        choice = "native"
-    print("Screenshot provider:", choice)
-    return choice
-
-def capture_text(text, provider):
-    import shlex
-    doc = tomllib.loads(text)
-    keys = doc["keybinds"]
-    defaults = tomllib.loads((root/BINDINGS).read_text())["keybinds"]
-    for key in (*CAPTURE, PICKER):
-        old = keys.get(key)
-        new = defaults[key]
-        require(isinstance(old, str), f"Review missing or custom binding {key}")
-        if key == PICKER:
-            legacy = 'spawn pkill -x -u "$(id -u)" hyprpicker || hyprpicker -a'
-            require(old.split(" #")[0] in (legacy, new.split(" #")[0]), "Review custom colour picker")
-        else:
-            extra = " --editor overlay" if key == CAPTURE[1] else ""
-            legacy = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py"' + extra
-            adapter = shlex.quote(str(ADAPTER))
-            command = (f"spawn if test -x /usr/bin/omasnap && test -x {adapter}; "
-                       f"then {adapter}{extra}; else {new.removeprefix('spawn ').split(' #')[0]}; fi"
-                       " # Umbra omasnap-umbriel.py screenshot " + ("editor" if extra else "capture"))
-            require(old.split(" #")[0] in (legacy, new.split(" #")[0]) or old == command,
-                    f"Review custom screenshot binding {key}")
-            if provider == "omasnap":
-                new = command
-        if old != new:
-            line = f'"{key}" = {json.dumps(new, ensure_ascii=False)}'
-            text, n = re.subn(r'(?m)^"' + re.escape(key) + r'"[ \t]*=[^\n]*$', lambda _: line, text)
-            require(n == 1, f"Review binding format for {key}")
-            keys[key] = new
-    require(tomllib.loads(text) == doc, "Unexpected binding change")
-    return text
-
-def capture_only(choice):
-    require(os.getuid() != 0, "Run as your desktop user")
-    dest = safe_destination(BINDINGS)
-    require(dest.is_file() and not dest.is_symlink() and dest.resolve() != root/BINDINGS,
-            "Expected independent live bindings")
-    old = dest.read_text()
-    text = capture_text(old, choose_capture(choice, dest))
-    print(run("umbriel", "config", "validate"))
-    if old == text:
-        return
-    state.mkdir(parents=True, exist_ok=True)
-    backup = Path(tempfile.mkdtemp(prefix="capture-", dir=state))
-    print("Capture backup", backup)
-    copy(dest, backup/"bindings.toml")
-    (backup/"candidate").write_text(text)
-    require(dest.read_text() == old, "Bindings changed during update")
-    copy(backup/"candidate", dest)
-    try:
-        print(run("umbriel", "config", "validate"))
-    except BaseException:
-        copy(backup/"bindings.toml", dest)
-        raise
-
-def with_layout(action, path, provider="native"):
-    if path is None and provider == "native":
+def with_layout(action, path):
+    if path is None:
         return action()
-    require(path is None or (path.is_file() and not path.is_symlink()), "Expected a regular monitor profile")
+    require(path.is_file() and not path.is_symlink(), "Expected a regular monitor profile")
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory)
         for f in files:
             require((root/f).is_file() and not (root/f).is_symlink() and not (root/f).parent.is_symlink(), f"Review source {f}")
-            copy(path if path and f == base_files[0] else root/f, source/f)
-        if provider == "omasnap":
-            bindings = source/BINDINGS
-            bindings.write_text(capture_text(bindings.read_text(), provider))
+            copy(path if f == base_files[0] else root/f, source/f)
         return action(source)
 
 def safe_destination(f):
@@ -231,10 +140,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("validate", "deploy"):
-        sub = commands.add_parser(name)
-        sub.add_argument("--screenshots", choices=("native", "omasnap"))
-        sub.add_argument("--monitors", type=Path, help="external monitor TOML")
-    commands.add_parser("capture-tools").add_argument("--screenshots", choices=("native", "omasnap"))
+        commands.add_parser(name).add_argument("--monitors", type=Path, help="external monitor TOML")
     commands.add_parser("rollback")
     commands.add_parser("capture", help="legacy Plasma capture into the checkout")
     args = parser.parse_args()
@@ -242,11 +148,8 @@ if __name__ == "__main__":
         data = render(json.loads(run("kscreen-doctor", "-j"))["outputs"])
         print(data)
         Path(files[0]).write_text(data)
-    elif args.command == "capture-tools":
-        capture_only(args.screenshots)
     elif args.command == "rollback":
         rollback()
     else:
         path = invocation_dir / args.monitors if args.monitors else None
-        provider = choose_capture(args.screenshots, cfg/BINDINGS) if args.command == "deploy" else args.screenshots or "native"
-        with_layout(validate if args.command == "validate" else deploy, path, provider)
+        with_layout(validate if args.command == "validate" else deploy, path)

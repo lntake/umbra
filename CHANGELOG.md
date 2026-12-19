@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Use Noctalia for colour picking and default screenshots. Offer optional Omasnap integration during deployment. See [Capture tools](docs/capture-tools.md).
+- Use Noctalia for screenshots, annotation and colour picking. Remove Omasnap integration and its deployment prompt. See [Capture tools](docs/capture-tools.md).
 
 - Added Static wallpaper mode with Super+Alt+A, optional notifications and watcher restart support. See [Orbit animation](docs/orbit-animation.md).
 

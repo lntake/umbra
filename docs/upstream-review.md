@@ -44,8 +44,8 @@ Sources · [outputs](https://docs.noctalia.dev/umbriel/outputs/) · [IPC](https:
 | Area | Decision and verification |
 |---|---|
 | Launcher, dock, bar, widgets, clipboard, notifications and session controls | Retain Noctalia components and IPC. Preserve personal choices. Do not build replacements. Compare media and microphone actions against existing playerctl and wpctl behaviour before reducing packages. |
-| Colour picker | First substitution candidate. Compare noctalia msg color-pick with hyprpicker across monitors, clipboard format, cancellation and repeated presses. Keep the existing binding until verified. |
-| Screenshots | Use native capture and annotation as a generic baseline. Keep Omasnap optional for its established workflow. Test smart selection, pinning, multi-monitor scaling and clipboard handling. Check native OCR and bilingual recognition before retiring the Tesseract path. Scope compatibility commands to Omasnap only. |
+| Colour picker | Native color-pick verified on Noctalia 5.8.0. |
+| Screenshots | Use the verified Noctalia region editor and native IPC. Keep bilingual OCR separate. See [capture tools](capture-tools.md). |
 | App launch and discovery | Keep Luciole and user-selected apps as choices. Check app-ID targeting and native focus-or-launch parity before changing the Obsidian helper. Keep appids as optional dock diagnostics only. Prefer the system default browser generically, with Helium opt-in. |
 | Authentication | Use Noctalia's polkit agent in Umbriel. Verify one agent after fresh login. Preserve other sessions' agents. |
 | Themes | Use built-in Alacritty, Luciole and Umbriel templates where supported. Treat removal of conflicting terminal colours as a backed-up migration only. Check native browser support before retaining any custom hook. Isolate the existing machine-wide Helium policy from generic deployment. |

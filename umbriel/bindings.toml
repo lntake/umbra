@@ -2,9 +2,9 @@
 [keybinds]
 "Mod+Shift+K" = "cheatsheet-toggle"
 "Mod+Shift+O" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" obsidian # notes'
-"Mod+Shift+S" = "spawn noctalia msg screenshot-region # screenshot capture"
-"Alt+Shift+S" = "spawn noctalia msg screenshot-annotate # screenshot editor"
-"Mod+Alt+P" = "spawn noctalia msg color-pick # colour picker"
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region --annotate", repeat = false }
+"Alt+Shift+S" = { action = "spawn noctalia msg screenshot-annotate", repeat = false }
+"Mod+Alt+P" = { action = "spawn noctalia msg color-pick", repeat = false }
 "Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr # copy text from screen'
 
 "Mod+E" = "spawn luciole # file manager"
@@ -25,4 +25,4 @@
 
 "Mod+D" = { action = "spawn noctalia msg dock-toggle # toggle dock", repeat = false }
 
-"Mod+Ctrl+S" = { action = "spawn grim - | wl-copy --type image/png && notify-send -a Umbra Screenshot \"All monitors copied to clipboard\"", repeat = false }
+"Mod+Ctrl+S" = { action = "spawn noctalia msg screenshot-fullscreen all --no-annotate --copy-to-clipboard --no-save-to-file --no-pipe-to-command", repeat = false }
