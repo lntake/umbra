@@ -1,5 +1,10 @@
 # Unreleased
 
+## Unreleased
+
+- Added Orbit 30/60 FPS cycling with Super+Ctrl+Alt+A, optional notifications and recovery records. See [Orbit FPS](docs/orbit-fps.md).
+
+
 - Add searchable spawn descriptions and Super+Shift+K for native shortcut help. Document the optional community panel.
 
 - Support explicit --monitors for validation and deployment. Drop the Swedish locale gate and move Radeon gaming checks behind --radeon-gaming.
