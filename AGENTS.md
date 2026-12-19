@@ -1,5 +1,28 @@
 # Umbra development instructions
 
+## Check upstream before designing any change
+
+Apply this to every Umbra change, including fixes, scripts, shortcuts, integration
+work, deployment, host profiles, documentation and changes to existing features.
+For each affected area, check both Umbriel and Noctalia first. Use the
+[project review](docs/upstream-review.md) as the starting point.
+
+1. State the required behaviour and who already owns it. Inspect the current
+   checkout, installed versions, relevant native TOML, CLI help, IPC, events,
+   templates and supported integrations. Check version-matched upstream docs
+   or source. Check the actual provider too, such as Orbit, UPower or systemd.
+2. Prefer native defaults, then native configuration, then documented interfaces.
+   Compare existing solutions against the same UX, privacy, reliability, portability
+   and recovery requirements. Community plugins require review and explicit consent.
+3. Reuse an existing implementation where it fits. Write only the missing glue.
+   Identify overlapping scripts, dependencies, state and services. Keep a working
+   fallback until parity and migration are verified. No silent preference resets.
+4. Record the decision with the change in its docs or commit body. Include both
+   upstream findings, evidence and versions, the gap, the decision, and how to
+   verify or undo it. For unaffected components a short reason suffices. Mark
+   unknowns and test them before relying on them. Refresh the review when a
+   decision changes, when upstream changes affect it, and before each release.
+
 ## Reproducibility
 
 Everything necessary to recreate the desktop must be documented in the repository.
