@@ -1,23 +1,24 @@
 # Personal shortcuts. Keep these chords out of the parent configuration.
 [keybinds]
-"Mod+Shift+O" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" obsidian'
-"Mod+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py"'
-"Alt+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" --editor overlay'
-"Mod+Alt+P" = 'spawn pkill -x -u "$(id -u)" hyprpicker || hyprpicker -a'
-"Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr'
+"Mod+Shift+K" = "cheatsheet-toggle"
+"Mod+Shift+O" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" obsidian # notes'
+"Mod+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" # screenshot capture'
+"Alt+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" --editor overlay # screenshot editor'
+"Mod+Alt+P" = 'spawn pkill -x -u "$(id -u)" hyprpicker || hyprpicker -a # colour picker'
+"Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr # copy text from screen'
 
-"Mod+E" = "spawn luciole"
+"Mod+E" = "spawn luciole # file manager"
 
-"Mod+Alt+Right" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py next", repeat = false }
+"Mod+Alt+Right" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py next # next wallpaper", repeat = false }
 
-"Mod+Alt+Left" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py prev", repeat = false }
+"Mod+Alt+Left" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py prev # previous wallpaper", repeat = false }
 
-"Mod+Alt+W" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py random", repeat = false }
+"Mod+Alt+W" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py random # random wallpaper", repeat = false }
 
-"Mod+Ctrl+W" = { action = "spawn $HOME/.local/bin/orbit-wallpaper-settings", repeat = false }
+"Mod+Ctrl+W" = { action = "spawn $HOME/.local/bin/orbit-wallpaper-settings # wallpaper settings", repeat = false }
 
-"Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav", repeat = false }
+"Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav # favourite wallpaper", repeat = false }
 
-"Mod+D" = { action = "spawn noctalia msg dock-toggle", repeat = false }
+"Mod+D" = { action = "spawn noctalia msg dock-toggle # toggle dock", repeat = false }
 
 "Mod+Ctrl+S" = { action = "spawn grim - | wl-copy --type image/png && notify-send -a Umbra Screenshot \"All monitors copied to clipboard\"", repeat = false }

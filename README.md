@@ -1,5 +1,7 @@
 # Umbriel on CachyOS
 
+**First time tiling? Press Super+K for shortcuts.** Super+Shift+K opens the native cheatsheet. See [Shortcuts](#shortcuts).
+
 Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment manages Umbriel files and committed top-level Noctalia TOML fragments. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.
 
 ## Choose a display layout
@@ -56,7 +58,32 @@ Settings saved in Noctalia's GUI can override 90-launcher.toml values. Inspect ~
 
 ## Shortcuts
 
-Super+K displays the live bindings. See umbriel/config.toml for every command.
+Super+K opens the native cheatsheet by default. Super+Shift+K always opens
+the native sheet with this preset. Look in both umbriel/config.toml and
+umbriel/bindings.toml. Try Super+Return for a terminal, Super+E for files,
+Super+arrow to focus and Super+Shift+arrow to swap windows.
+
+### Optional searchable shortcuts
+
+With explicit community plugin consent enable soul/umbriel-keybinds in
+Noctalia, turn on scan_includes in its settings and refresh the panel.
+Noctalia 5.8.0, Umbriel 1.1.0 and plugin 1.7.1 were used for the search test.
+Check the panel first with this command.
+
+    noctalia msg panel-toggle soul/umbriel-keybinds:panel
+
+For this option replace the existing Mod+K value in the active [keybinds]
+table with "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel".
+Leave Mod+Shift+K in bindings.toml. Restore "cheatsheet-toggle" for Mod+K
+before disabling the plugin. Run umbriel config validate after changes.
+Deployment currently replaces local overrides with the repository defaults.
+
+Search for screenshot, file manager or wallpaper. Brief comments inside
+spawn strings are searchable. Keep them at the end of shell commands.
+Test the action itself as well as search. This panel covers configured
+Umbriel shortcuts and does not index every application's internal keys.
+
+### Common bindings
 Super+Space and Super+Alt+Space open the same searchable grid. Super+Ctrl+Space opens Control Center. Super+Escape opens the power menu. Super+Ctrl+Escape requests compositor logout. Super+Ctrl+L locks. Super+Comma opens settings.
 Super+Return opens Alacritty. Super+Shift+F opens Luciole without changing KDE's default file associations. Super+Shift+B starts Helium or tries the system browser desktop file.
 Super+W/Q closes, T floats, J flips split, L cycles layouts, F toggles fullscreen, Ctrl+Super+F toggles windowed fullscreen and Alt+Super+F maximizes. O pins, M minimizes floating windows. Super+S toggles scratchpad, Super+Alt+S moves a window in or out.
