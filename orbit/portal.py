@@ -20,7 +20,11 @@ def run(*a):
     return sp.check_output(a,text=True,timeout=90).strip()
 def lock(name):
     f=(state/name).open('a')
-    fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    try:
+        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise
     return f
 def session():
     return 'umbriel' in os.getenv('XDG_CURRENT_DESKTOP','').lower().split(':')
@@ -93,6 +97,76 @@ def cycle(step):
         status=api('status','--json')
         require(status['shader']['active']==selected and status['readiness']=='ready',str(status))
         print('Orbit ready:',selected)
+
+FPS = 'ORBIT_WALLPAPER_TARGET_FPS'
+
+def renderer_id():
+    value = run('systemctl', '--user', 'show', unit, '-p', 'InvocationID', '--value')
+    require(re.fullmatch('[0-9a-f]{32}', value) and int(value, 16), 'No renderer invocation')
+    return value
+
+def fps_snapshot():
+    config = api('config', 'get', '--json')
+    require(config.get('pending_changes') == [], 'Expected an empty pending_changes list')
+    status = api('status', '--json')
+    shader = status['shader']['active']
+    require(status['readiness'] == 'ready' and isinstance(shader, str) and shader,
+            'Orbit is not ready or has no active shader')
+    return config['settings'][FPS]['value'], shader
+
+def fps_notify(message):
+    try:
+        if shutil.which('notify-send'):
+            sp.run(['notify-send', '-t', '2500', 'Umbra · Orbit', message], timeout=3)
+    except (OSError, sp.TimeoutExpired):
+        pass
+
+def fps(action):
+    cycling = action == 'cycle'
+    with lock('cycle.lock'):
+        before = renderer_id()
+        original, shader = fps_snapshot()
+        require(before == renderer_id(), 'Renderer changed during inspection')
+        print('Configured FPS', original, 'active shader', shader, 'invocation', before, flush=True)
+        if action == 'status':
+            return
+        require(action in ('30', '60', 'cycle'), 'Use fps status, fps cycle, fps 30 or fps 60')
+        require(float(original) in (30, 60), 'Prototype only supports 30 and 60 FPS')
+        if cycling:
+            action = '30' if float(original) == 60 else '60'
+        if float(original) == int(action):
+            return
+        record = state / f'fps-{time.time_ns()}.json'
+        with record.open('x') as out:
+            json.dump(dict(original=original, target=action, shader=shader, invocation=before), out)
+            out.flush()
+            os.fsync(out.fileno())
+        print('Recovery record', record, flush=True)
+        require(fps_snapshot() == (original, shader) and renderer_id() == before,
+                'Orbit changed before staging')
+        staged = api('config', 'set', FPS, action)
+        require(staged.get('pending_changes') == [FPS], 'Inspect staged Orbit settings')
+        pending = api('config', 'get', '--json')
+        require(pending.get('pending_changes') == [FPS], 'Pending keys changed. Apply cancelled')
+        api('config', 'apply')
+        deadline = time.monotonic() + 75
+        while True:
+            try:
+                after = renderer_id()
+                require(after != before, 'Waiting for Orbit to restart')
+                current, active = fps_snapshot()
+                require(renderer_id() == after, 'Renderer changed during verification')
+                break
+            except (RuntimeError, sp.CalledProcessError) as error:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f'Verification failed. Inspect Orbit settings. {error}') from error
+                time.sleep(0.5)
+        require(active == shader and float(current) == int(action),
+                f'Unexpected shader or FPS after apply: {active}, {current}')
+        print('Orbit ready', active, 'configured FPS', current)
+
+    if cycling:
+        fps_notify(f'Wallpaper target — {action} FPS')
 
 def alacritty():
     path=cfg/'alacritty/alacritty.toml'
@@ -212,11 +286,21 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'fps':
+            require(len(sys.argv) == 3, 'Use fps status, fps cycle, fps 30 or fps 60')
+            fps(sys.argv[2])
+            sys.exit(0)
         {'stage':stage,'activate':activate,'detach':detach,'sync':sync,'watch':watch,'helium':helium,
          'list':show,'use':lambda:cycle(None),'random':lambda:cycle(0),'alacritty':alacritty,'next':lambda:cycle(1),'prev':lambda:cycle(-1)}[cmd]()
-    except BlockingIOError: pass
+    except BlockingIOError:
+        if sys.argv[1] == 'fps':
+            if sys.argv[2:] == ['cycle']:
+                fps_notify('Orbit busy. Retry when idle.')
+            sys.exit('Orbit busy. Retry when idle.')
     except Exception as e:
         print(e,file=sys.stderr)
+        if sys.argv[1:] == ['fps', 'cycle']:
+            fps_notify('FPS switch unverified. Check Orbit settings.')
         if shutil.which('notify-send') and sys.argv[1] in ('next','prev','random'):
             sp.run(['notify-send','Umbra',str(e)[:200]])
         sys.exit(1)
