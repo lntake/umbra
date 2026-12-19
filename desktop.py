@@ -1,6 +1,8 @@
+import argparse
 import os, sys, json, shutil, tempfile, subprocess as sp, tomllib, re
 from pathlib import Path
 root = Path(__file__).resolve().parent
+invocation_dir = Path.cwd()
 os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
@@ -36,12 +38,32 @@ def copy(src,dst):
     with tempfile.NamedTemporaryFile(dir=dst.parent,delete=False) as t:
         t.write(src.read_bytes())
     os.replace(t.name,dst)
-def validate():
+def validate(source=None):
+    source = source or root
     for f in files:
-        if f.endswith(".toml"): tomllib.loads(Path(f).read_text())
-        else: compile(Path(f).read_text(), f, "exec")
-    require('output' in tomllib.loads(Path(files[0]).read_text()),'Capture monitors in Plasma first')
-    print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(root))))
+        if f.endswith(".toml"): tomllib.loads((source/f).read_text())
+        else: compile((source/f).read_text(), f, "exec")
+    layout = tomllib.loads((source/base_files[0]).read_text())
+    outputs = layout.get("output")
+    require(isinstance(outputs, dict) and outputs and all(isinstance(v, dict) for v in outputs.values()),
+            "Expected an [output] table with at least one connector")
+    general = layout.get("general", {})
+    require(isinstance(general, dict) and
+            ("xwayland_primary_output" not in general or general["xwayland_primary_output"] in outputs),
+            "Primary output must reference a configured connector")
+    print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(source))))
+
+def with_layout(action, path):
+    if path is None:
+        return action()
+    require(path.is_file() and not path.is_symlink(), "Expected a regular monitor profile")
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory)
+        for f in files:
+            require((root/f).is_file() and not (root/f).is_symlink() and not (root/f).parent.is_symlink(), f"Review source {f}")
+            copy(path if f == base_files[0] else root/f, source/f)
+        return action(source)
+
 def safe_destination(f):
     path = Path(f)
     require(f in base_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
@@ -51,7 +73,7 @@ def safe_destination(f):
     require(not dest.exists() or dest.is_file(), f"Review {dest}")
     return dest
 
-def deploy():
+def deploy(source=None):
     require(os.getuid()!=0, "Run as your desktop user")
     require(not run("git","status","--porcelain").strip(), "Commit changes first")
     require("noctalia/94-polkit.toml" in files, "Missing polkit configuration")
@@ -59,8 +81,10 @@ def deploy():
         run("git","--literal-pathspecs","ls-files","--error-unmatch","--",f)
         require(Path(f).is_file() and not Path(f).is_symlink()
                 and not Path(f).parent.is_symlink(), f"Review source {f}")
-    require("sv_se.utf8" in run("locale","-a").lower().splitlines(), "Generate sv_SE.UTF-8 first")
-    validate()
+    if source is None:
+        validate()
+    else:
+        validate(source)
     managed = {}
     for f in files:
         dest = safe_destination(f)
@@ -82,7 +106,7 @@ def deploy():
     os.replace(pointer, state/"latest")
     print("Backup", backup)
     for f in managed:
-        copy(Path(f), cfg/f)
+        copy((source or root)/f, cfg/f)
     print(run("umbriel","config","validate"))
 
 def rollback():
@@ -112,13 +136,20 @@ def rollback():
         else:
             (cfg/f).unlink(missing_ok=True)
     print("Restored", backup)
-if __name__=='__main__':
-    cmd=sys.argv[1:]
-    if cmd==['capture']:
-        data=render(json.loads(run('kscreen-doctor','-j'))['outputs'])
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("validate", "deploy"):
+        commands.add_parser(name).add_argument("--monitors", type=Path, help="external monitor TOML")
+    commands.add_parser("rollback")
+    commands.add_parser("capture", help="legacy Plasma capture into the checkout")
+    args = parser.parse_args()
+    if args.command == "capture":
+        data = render(json.loads(run("kscreen-doctor", "-j"))["outputs"])
         print(data)
         Path(files[0]).write_text(data)
-    elif cmd==['validate']: validate()
-    elif cmd==['deploy']: deploy()
-    elif cmd==['rollback']: rollback()
-    else: sys.exit('Use capture | validate | deploy | rollback')
+    elif args.command == "rollback":
+        rollback()
+    else:
+        path = invocation_dir / args.monitors if args.monitors else None
+        with_layout(validate if args.command == "validate" else deploy, path)
