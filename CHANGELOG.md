@@ -1,12 +1,12 @@
-# Unreleased
+# Changelog
 
 ## Unreleased
 
+- Use Noctalia for colour picking and default screenshots. Offer optional Omasnap integration during deployment. See [Capture tools](docs/capture-tools.md).
+
 - Added Static wallpaper mode with Super+Alt+A, optional notifications and watcher restart support. See [Orbit animation](docs/orbit-animation.md).
 
-
 - Added Orbit 30/60 FPS cycling with Super+Ctrl+Alt+A, optional notifications and recovery records. See [Orbit FPS](docs/orbit-fps.md).
-
 
 - Add searchable spawn descriptions and Super+Shift+K for native shortcut help. Document the optional community panel.
 

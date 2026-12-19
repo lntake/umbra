@@ -2,9 +2,9 @@
 [keybinds]
 "Mod+Shift+K" = "cheatsheet-toggle"
 "Mod+Shift+O" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" obsidian # notes'
-"Mod+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" # screenshot capture'
-"Alt+Shift+S" = 'spawn "$HOME/Projects/umbra/scripts/omasnap/omasnap-umbriel.py" --editor overlay # screenshot editor'
-"Mod+Alt+P" = 'spawn pkill -x -u "$(id -u)" hyprpicker || hyprpicker -a # colour picker'
+"Mod+Shift+S" = "spawn noctalia msg screenshot-region # screenshot capture"
+"Alt+Shift+S" = "spawn noctalia msg screenshot-annotate # screenshot editor"
+"Mod+Alt+P" = "spawn noctalia msg color-pick # colour picker"
 "Mod+Ctrl+Alt+P" = 'spawn python "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py" ocr # copy text from screen'
 
 "Mod+E" = "spawn luciole # file manager"
