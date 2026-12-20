@@ -1,5 +1,7 @@
 # Portable Orbit snapshot sync (trial)
 
+For new disposable accounts start with [fresh Orbit provisioning](orbit-fresh.md). The following is the historical manual trial.
+
 Optional, manual trial for an already-working Umbriel session. This does not
 replace the existing GABECUBE watcher, change desktop.py deployment, install
 Orbit, manage login, select a shader, change wallpaper layer or theme mode,

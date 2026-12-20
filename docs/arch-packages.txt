@@ -1,0 +1,8 @@
+git
+python
+umbriel
+noctalia
+luciole
+kitty
+xdg-utils
+wireplumber
