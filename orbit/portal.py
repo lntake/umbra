@@ -228,18 +228,23 @@ def ready_settings():
 def service_state():
     return run('systemctl', '--user', 'show', unit, '-p', 'ActiveState', '--value')
 
-def freeze():
+def save_static(record, automatic):
+    if automatic:
+        record['owner'] = 'power-saver'
+    with tempfile.NamedTemporaryFile(dir=state, mode='w', delete=False) as out:
+        json.dump(record, out)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, static_record)
+
+def freeze(automatic=False):
     require(not static_record.exists() and not layer(), 'Check animation status first')
     require(service_state() == 'active', 'Renderer must be running')
     original = ready_settings()
     snapshot = wallpaper()
     delay = float(run('noctalia', 'msg', 'config-get', 'wallpaper.transition_duration'))
     require(0 <= delay <= 30000, 'Unexpected transition duration')
-    with tempfile.NamedTemporaryFile(dir=state, mode='w', delete=False) as out:
-        json.dump(dict(original=original, snapshot=snapshot), out)
-        out.flush()
-        os.fsync(out.fileno())
-    os.replace(out.name, static_record)
+    save_static(dict(original=original, snapshot=snapshot), automatic)
     try:
         set_layer(True)
         time.sleep(delay / 1000 + 1)
@@ -259,13 +264,17 @@ def resume():
     deadline = time.monotonic() + 75
     while True:
         try:
+            if saved.get('owner') == 'power-saver':
+                require(login_ready(), 'Waiting for normal animation')
             current = ready_settings()
             break
         except RuntimeError:
             if time.monotonic() >= deadline:
                 raise
             time.sleep(1)
-    require(current == saved['original'], 'Shader or FPS changed. Inspect Orbit before recovery')
+    # A cold saver login has no running renderer to sample.
+    require((saved.get('cold') is True and saved['original'] is None) or
+            current == saved['original'], 'Shader or FPS changed. Inspect Orbit before recovery')
     if layer():
         set_layer(False)
     static_record.unlink()
@@ -277,7 +286,12 @@ def animation(action):
         if toggle:
             action = 'on' if static_record.exists() else 'off'
         if action == 'off':
-            freeze()
+            if auto_static():
+                saved = json.loads(static_record.read_text())
+                saved.pop('owner')
+                save_static(saved, False)
+            else:
+                freeze()
         elif action == 'on':
             resume()
         else:
@@ -402,6 +416,51 @@ def login_ready():
             and outputs['active_surfaces'] == outputs['count'] > 0)
 
 
+def auto_static():
+    return (static_record.exists() and
+            json.loads(static_record.read_text()).get('owner') == 'power-saver')
+
+
+def profile():
+    link = cfg / 'noctalia/97-umbra-orbit-power.toml'
+    if not link.is_symlink() or link.resolve() != base / link.name:
+        return None
+    try:
+        value = sp.check_output(['powerprofilesctl', 'get'], text=True, timeout=4).strip()
+        if value in ('power-saver', 'balanced', 'performance'):
+            return value
+    except (OSError, sp.SubprocessError):
+        pass
+    print('Power profile unavailable. Keeping existing preference.', file=sys.stderr)
+    return None
+
+
+def resume_auto():
+    require(wallpaper() == json.loads(static_record.read_text())['snapshot'],
+            'Wallpaper changed. Inspect before manual resume.')
+    require(api('config', 'get', '--json').get('pending_changes') == [],
+            'Finish pending Orbit edits before automatic resume')
+    inactive = service_state() == 'inactive'
+    try:
+        resume()
+    except Exception:
+        if inactive and layer() and service_state() == 'active':
+            run('systemctl', '--user', 'stop', unit)
+        raise
+
+
+def power():
+    require(session() and legacy_watcher_inactive(), 'Expected portable Umbriel session')
+    with lock('cycle.lock', wait=True):
+        # Re-read after locking. Events can queue during a wallpaper transition.
+        current = profile()
+        if current == 'power-saver':
+            if not static_record.exists() and service_state() == 'active':
+                freeze(automatic=True)
+        elif current and auto_static():
+            resume_auto()
+
+
 def login():
     require(session(), 'Run in Umbriel')
     require(legacy_watcher_inactive(), 'Legacy watcher active')
@@ -409,19 +468,29 @@ def login():
                            'umbriel-session.target') == 'active', 'Umbriel session')
     login_wait(lambda: isinstance(layer(), bool), 'Noctalia IPC')
     with lock('cycle.lock', wait=True):
+        current = profile()
+        if current == 'power-saver' and not static_record.exists() and service_state() == 'active':
+            freeze(automatic=True)
+            return
         if not layer():
             set_layer(True)
-        if static_record.exists():
+        if current == 'power-saver' and not static_record.exists():
+            require(service_state() == 'inactive', 'Check renderer state')
+            save_static(dict(original=None, cold=True, snapshot=wallpaper()), True)
+        if current in ('balanced', 'performance') and auto_static():
+            resume_auto()
+        elif static_record.exists():
             print('Static mode preserved')
             return
-        try:
-            run('systemctl', '--user', 'start', unit)
-            login_wait(login_ready, 'visible Orbit surfaces')
-            set_layer(False)
-        except Exception:
-            print('Orbit startup failed. Restoring Noctalia wallpaper.', file=sys.stderr)
-            set_layer(True)
-            raise
+        else:
+            try:
+                run('systemctl', '--user', 'start', unit)
+                login_wait(login_ready, 'visible Orbit surfaces')
+                set_layer(False)
+            except Exception:
+                print('Orbit startup failed. Restoring Noctalia wallpaper.', file=sys.stderr)
+                set_layer(True)
+                raise
     print('Orbit login ready', flush=True)
     # A sync failure must leave a healthy renderer alone.
     run('systemctl', '--user', 'start', 'umbra-orbit-sync.service')
@@ -563,6 +632,9 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'power':
+            power()
+            sys.exit(0)
         if cmd == 'login':
             login()
             sys.exit(0)

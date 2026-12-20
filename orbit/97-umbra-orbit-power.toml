@@ -1,0 +1,2 @@
+[hooks]
+power_profile_changed = 'python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" power'
