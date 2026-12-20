@@ -23,3 +23,18 @@ editors, cancellation, clipboard image and hex output. Restore both saved
 files and the previous package if reverting to the old adapter.
 
 [Noctalia IPC](https://docs.noctalia.dev/noctalia/v5.8.0/ipc/media-and-ui/)
+
+## Optional local OCR in the portable Personal preset
+
+Super+Ctrl+Alt+P runs the installed personal.py helper. Slurp selects a
+region, grim captures it, Tesseract reads Swedish and English, and wl-copy
+copies nonempty text. No Hyprpicker dependency. Test from the repository
+on an updated Arch system with a visible text sample.
+
+    sudo pacman -S --needed slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard
+    tesseract --list-langs
+    python -B umbriel/personal.py ocr
+
+Check eng and swe. Paste into a text editor. Cancellation and blank results
+leave the previous clipboard intact. The direct test works independently
+of shortcut installation. Verify the live binding and helper separately.

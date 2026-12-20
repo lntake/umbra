@@ -10,4 +10,4 @@ for chord, cmd in expected.items():
 assert "ocr" in str(keys["Mod+Ctrl+Alt+P"])
 for name in ("desktop.py", "umbriel/bindings.toml", "umbriel/config.toml"):
     assert "omasnap" not in (root / name).read_text().lower(), name
-print("Native capture bindings and OCR verified")
+print("Native capture and OCR bindings verified (no live capture or OCR performed)")

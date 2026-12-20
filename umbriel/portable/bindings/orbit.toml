@@ -1,0 +1,7 @@
+[keybinds]
+"Mod+Alt+Left" = { action = 'spawn python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" prev # Orbit previous wallpaper', repeat = false }
+"Mod+Alt+Right" = { action = 'spawn python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" next # Orbit next wallpaper', repeat = false }
+"Mod+Alt+W" = { action = 'spawn python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" random # Orbit random wallpaper', repeat = false }
+"Mod+Ctrl+W" = { action = 'spawn "$HOME/.local/bin/orbit-wallpaper-settings" # Orbit settings', repeat = false }
+"Mod+Alt+A" = { action = 'spawn python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" animation toggle # Orbit toggle animation', repeat = false }
+"Mod+Ctrl+Alt+A" = { action = 'spawn python3 -IB "$HOME/.local/libexec/umbra-orbit/portal.py" fps cycle # Orbit cycle FPS', repeat = false }
