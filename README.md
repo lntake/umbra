@@ -135,3 +135,9 @@ https://docs.noctalia.dev/umbriel/actions/
 https://docs.noctalia.dev/noctalia/compositor-settings/umbriel/
 https://docs.noctalia.dev/noctalia/v5.8.0/launcher/
 https://wiki.archlinux.org/title/Vulkan
+
+## Stock Arch and optional browser colours
+
+For a fresh desktop use [the stock Arch route](docs/arch-desktop.md).
+The current desktop.py deploy default still selects a workstation layout.
+Review the [optional Helium policy](docs/helium.md) before enabling it.

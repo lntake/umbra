@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+
+- Added optional Noctalia browser colour integration, offline tests and removal instructions.
+- Documented the stock Arch desktop trial, optional terminal examples and the workstation display limitation.
+
+
 - Use Noctalia for screenshots, annotation and colour picking. Remove Omasnap integration and its deployment prompt. See [Capture tools](docs/capture-tools.md).
 
 - Added Static wallpaper mode with Super+Alt+A, optional notifications and watcher restart support. See [Orbit animation](docs/orbit-animation.md).

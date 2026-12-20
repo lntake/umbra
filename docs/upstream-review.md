@@ -80,3 +80,17 @@ before removal. Review private history separately before public release.
 First trials in order are native colour picking, structured output discovery,
 then automatic generic display configuration. Verify each separately and keep
 the working desktop untouched during trials.
+
+## 20 December 2026 · Arch laptop trial
+
+This update supersedes earlier capture and browser recommendations. Native
+Noctalia capture replaced Omasnap in 226a414. Keep OCR optional. Umbriel 1.1
+managed the internal display without a monitor file. The legacy installer
+still assumes a desktop layout. See [the stock route](arch-desktop.md).
+
+Noctalia 5.8 handles palette generation, GTK CSS, terminal templates and
+post-hooks. The GTK trial produced dark mode but no clear change to the
+Helium tab strip. Chromium accepted BrowserThemeColor and refreshed a
+manual change live. The [optional integration](helium.md) restricts the
+privileged write to a single colour. Umbriel requires no additional binding,
+daemon or browser policy privileges. Verify both ends after upgrades.
