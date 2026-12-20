@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Change validate and deploy to portable defaults. Use --legacy for workstation files. Add preset selection, optional outputs, conflict checks and recovery. See [deployment](docs/portable-deployment.md).
 - Extend Standard navigation and output controls, simplify Personal and add Swedish resizing, zoom and size cycling. See [presets](docs/keyboard-presets.md).
 - Align Personal playback and speaker keys with Standard through Noctalia, including while locked.
 - Add [portable keyboard presets](docs/keyboard-presets.md) with Standard selected by default and Orbit shortcuts included in both Standard and Personal.

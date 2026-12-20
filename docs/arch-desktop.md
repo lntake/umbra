@@ -1,8 +1,7 @@
 # Stock Arch desktop and optional Umbra settings
 
-The v0.3.0 laptop trial used native packages and targeted edits. It did
-not exercise desktop.py deploy. That command still stages a workstation
-outputs.toml by default. Keep it away from working desktops until reviewed.
+The original trial used targeted edits. Test [portable deployment](portable-deployment.md)
+on a disposable account first. Preserve existing sessions and login management.
 
 ## First session
 

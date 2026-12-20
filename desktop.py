@@ -6,9 +6,13 @@ invocation_dir = Path.cwd()
 os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
-base_files = ["umbriel/outputs.toml", "umbriel/personal.py", "umbriel/bindings.toml", "umbriel/config.toml"]
+layout_file = "umbriel/outputs.toml"
+main_file = "umbriel/config.toml"
+presets = ("standard", "personal")
+binding_files = {f"umbriel/bindings/{name}.toml" for name in (*presets, "orbit")}
+base_files = [layout_file, "umbriel/personal.py", "umbriel/bindings.toml", "umbriel/config.toml"]
 fragments = sorted(x.relative_to(root).as_posix() for x in (root/"noctalia").glob("*.toml"))
-files = [base_files[0], *fragments, *base_files[1:]]
+files = [layout_file, *fragments, *base_files[1:]]
 def run(*a, **kw):
     return sp.check_output(a,text=True,**kw)
 def require(cond,msg):
@@ -43,7 +47,11 @@ def validate(source=None):
     for f in files:
         if f.endswith(".toml"): tomllib.loads((source/f).read_text())
         else: compile((source/f).read_text(), f, "exec")
-    layout = tomllib.loads((source/base_files[0]).read_text())
+    check_layout(source/layout_file)
+    native_validate(source)
+
+def check_layout(path):
+    layout = tomllib.loads(path.read_text())
     outputs = layout.get("output")
     require(isinstance(outputs, dict) and outputs and all(isinstance(v, dict) for v in outputs.values()),
             "Expected an [output] table with at least one connector")
@@ -51,6 +59,8 @@ def validate(source=None):
     require(isinstance(general, dict) and
             ("xwayland_primary_output" not in general or general["xwayland_primary_output"] in outputs),
             "Primary output must reference a configured connector")
+
+def native_validate(source):
     print(run('umbriel','config','validate',env=dict(os.environ,XDG_CONFIG_HOME=str(source))))
 
 def with_layout(action, path):
@@ -61,15 +71,16 @@ def with_layout(action, path):
         source = Path(directory)
         for f in files:
             require((root/f).is_file() and not (root/f).is_symlink() and not (root/f).parent.is_symlink(), f"Review source {f}")
-            copy(path if f == base_files[0] else root/f, source/f)
+            copy(path if f == layout_file else root/f, source/f)
         return action(source)
 
 def safe_destination(f):
     path = Path(f)
-    require(f in base_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
+    require(f in base_files or f in binding_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
             and str(path) == f), f"Invalid backup path {f}")
     dest = cfg/path
-    require(not dest.parent.is_symlink(), f"Review directory {dest.parent}")
+    for parent in path.parents:
+        require(not (cfg/parent).is_symlink(), f"Review directory {cfg/parent}")
     require(not dest.exists() or dest.is_file(), f"Review {dest}")
     return dest
 
@@ -85,15 +96,90 @@ def deploy(source=None):
         validate()
     else:
         validate(source)
+    install(source or root, files)
+
+def portable(action, profile, preset):
+    """Stage only public, portable inputs. Existing includes stay user-owned."""
+    if action == "deploy":
+        require(os.getuid()!=0, "Run as your desktop user")
+        require(not run("git","status","--porcelain").strip(), "Commit changes first")
+    require("noctalia/94-polkit.toml" in fragments, "Missing polkit configuration")
+
+    def checkout(name):
+        path = root/name
+        require(path.is_file() and not path.is_symlink() and
+                all(not (root/d).is_symlink() for d in Path(name).parents),
+                f"Review source {name}")
+        if action == "deploy":
+            run("git","--literal-pathspecs","ls-files","--error-unmatch","--",name)
+        return path
+
+    template = checkout("umbriel/portable/config.toml").read_text()
+    require(template.count("bindings/standard.toml") == 1, "Review portable template")
+    configs = {k: template.replace("bindings/standard.toml", f"bindings/{k}.toml")
+               for k in presets}
+    if action == "deploy":
+        current = safe_destination(main_file)
+        require(not current.is_symlink(), f"Review {current}")
+        if current.exists():
+            previous = next((k for k, v in configs.items() if current.read_bytes() == v.encode()), None)
+            require(previous, f"Preserve customized {current}. Review migration separately.")
+            preset = preset or previous
+    preset = preset or "standard"
+    print("Portable preset:", preset)
+    with tempfile.TemporaryDirectory() as directory:
+        stage = Path(directory)
+        selected = {}
+        if profile is not None:
+            require(profile.is_file() and not profile.is_symlink(), "Expected a regular monitor profile")
+            selected[layout_file] = profile
+        for f in fragments:
+            selected[f] = checkout(f)
+        if preset == "personal":
+            selected["umbriel/personal.py"] = checkout("umbriel/personal.py")
+        for key in (preset, "orbit"):
+            selected[f"umbriel/bindings/{key}.toml"] = checkout(f"umbriel/portable/bindings/{key}.toml")
+        for f, path in selected.items():
+            copy(path, stage/f)
+            data = (stage/f).read_text()
+            if f.endswith(".toml"):
+                tomllib.loads(data)
+            else:
+                compile(data, f, "exec")
+        if profile is not None:
+            check_layout(stage/layout_file)
+        (stage/main_file).write_text(configs[preset])
+        if action == "deploy":
+            for name in ("outputs.toml", "noctalia.toml"):
+                f = "umbriel/" + name
+                if f in selected:
+                    continue
+                path = cfg/f
+                require(not path.is_symlink(), f"Review {path}")
+                if path.exists():
+                    require(path.is_file(), f"Review {path}")
+                    copy(path, stage/f)
+        native_validate(stage)
+        if action == "deploy":
+            install(stage, [*selected, main_file], portable_mode=True)
+
+def install(source, names, portable_mode=False):
     managed = {}
-    for f in files:
+    for f in names:
         dest = safe_destination(f)
         if dest.is_symlink():
             require(f in fragments and dest.resolve() == root/f, f"Review symlink {dest}")
             print("Keeping existing link", dest)
             continue
         require(dest.resolve() != root/f, "Configuration points at checkout")
+        if portable_mode and dest.exists():
+            if dest.read_bytes() == (source/f).read_bytes():
+                continue
+            require(f in (main_file, layout_file), f"Preserve customized {dest}. Review migration separately.")
         managed[f] = dest.exists()
+    if not managed:
+        print("Unchanged. No backup needed.")
+        return
     state.mkdir(parents=True,exist_ok=True)
     backup = Path(tempfile.mkdtemp(dir=state))
     for f, exists in managed.items():
@@ -101,13 +187,36 @@ def deploy(source=None):
             copy(cfg/f, backup/f)
     (backup/"manifest.json").write_text(json.dumps(managed, indent=2))
     (backup/"commit").write_text(run("git","rev-parse","HEAD"))
+    latest = state/"latest"
+    previous = latest.read_bytes() if latest.is_file() else None
     pointer = backup/"pointer"
     pointer.write_text(backup.name)
     os.replace(pointer, state/"latest")
     print("Backup", backup)
-    for f in managed:
-        copy((source or root)/f, cfg/f)
-    print(run("umbriel","config","validate"))
+    written = []
+    try:
+        for f in managed:
+            copy(source/f, cfg/f)
+            written.append(f)
+        print(run("umbriel","config","validate"))
+    except (Exception, SystemExit, KeyboardInterrupt):
+        # Do not undo concurrently edited files or touch unwritten entries.
+        for f in reversed(written):
+            dest = safe_destination(f)
+            require(not dest.is_symlink() and dest.read_bytes() == (source/f).read_bytes(),
+                    f"Concurrent edit at {dest}. Review {backup}")
+            if managed[f]:
+                copy(backup/f, dest)
+            else:
+                dest.unlink()
+        if latest.read_text() == backup.name:
+            if previous is None:
+                latest.unlink()
+            else:
+                pointer.write_bytes(previous)
+                os.replace(pointer, latest)
+        print("Reverted deployment writes", file=sys.stderr)
+        raise
 
 def rollback():
     name = (state/"latest").read_text().strip()
@@ -140,16 +249,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("validate", "deploy"):
-        commands.add_parser(name).add_argument("--monitors", type=Path, help="external monitor TOML")
+        cmd = commands.add_parser(name)
+        cmd.add_argument("--monitors", type=Path, help="external monitor TOML")
+        choice = cmd.add_mutually_exclusive_group()
+        choice.add_argument("--preset", choices=presets)
+        choice.add_argument("--legacy", action="store_true", help="workstation files, overwrites managed destinations")
     commands.add_parser("rollback")
     commands.add_parser("capture", help="legacy Plasma capture into the checkout")
     args = parser.parse_args()
     if args.command == "capture":
         data = render(json.loads(run("kscreen-doctor", "-j"))["outputs"])
         print(data)
-        Path(files[0]).write_text(data)
+        Path(layout_file).write_text(data)
     elif args.command == "rollback":
         rollback()
     else:
         path = invocation_dir / args.monitors if args.monitors else None
-        with_layout(validate if args.command == "validate" else deploy, path)
+        if args.legacy:
+            with_layout(validate if args.command == "validate" else deploy, path)
+        else:
+            portable(args.command, path, args.preset)

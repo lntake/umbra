@@ -1,6 +1,14 @@
-# Umbriel on CachyOS
+# Umbra
 
-See [portable keyboard presets](docs/keyboard-presets.md) for the separate fresh profile. Both presets include Orbit shortcuts by default. Its Standard preset uses Super+Shift+K for help and Super+K for focus. The workstation instructions below remain unchanged.
+Start with [stock Arch](docs/arch-desktop.md) and [portable deployment](docs/portable-deployment.md).
+Fresh deployments use Standard, automatic outputs and shared Orbit shortcuts.
+Personal is optional. No private repository is needed. Use a disposable account for testing.
+
+## Legacy workstation reference
+
+The following workstation instructions require explicit `--legacy` for validate and deploy.
+Keep them away from existing customized desktops. The legacy configuration sets
+British English, Swedish input, personal bindings and watcher startup.
 
 **First time tiling? Press Super+K for shortcuts.** Super+Shift+K opens the native cheatsheet. See [Shortcuts](#shortcuts).
 
@@ -8,7 +16,7 @@ Run from the repository root as your desktop user. The Git repository holds the 
 
 ## Choose a display layout
 
-Review umbriel/outputs.toml before deployment. The default still uses that
+Review umbriel/outputs.toml before deployment. Legacy mode uses that
 tracked file. If it describes another machine, supply a separate regular
 file with Umbriel [output."connector"] tables. No private repository is
 required. See docs/hardware-capture.md for inventory and live comparison.
@@ -19,7 +27,7 @@ deployment. Paths are relative to the calling directory. For the bundled
 layout omit --monitors and its value from both commands.
 
     set layout ~/Projects/umbra-hosts/hosts/example/monitors.toml
-    python -B desktop.py validate --monitors "$layout"
+    python -B desktop.py validate --legacy --monitors "$layout"
 
 The installer stages managed files in a temporary directory for external
 validation. Optional local includes outside the managed set are excluded.
@@ -47,7 +55,7 @@ Kitty is for stock Umbriel's Super+Return. The deployed binding uses Alacritty. 
 ## Inside Umbriel
 
     cd ~/Projects/umbra
-    python desktop.py deploy --monitors "$layout"
+    python desktop.py deploy --legacy --monitors "$layout"
 
 Log out and back into Umbriel for startup and language changes. If stock settings don't offer a terminal, open Alacritty from the launcher. If needed deploy from KDE instead. Confirm with:
 
@@ -141,7 +149,7 @@ https://wiki.archlinux.org/title/Vulkan
 ## Stock Arch and optional browser colours
 
 For a fresh desktop use [the stock Arch route](docs/arch-desktop.md).
-The current desktop.py deploy default still selects a workstation layout.
+Only explicit legacy mode defaults to the workstation layout.
 Review the [optional Helium policy](docs/helium.md) before enabling it.
 
 For the optional PortCube Orbit trial, see [portable snapshot synchronization](docs/orbit-portable.md). Install python-pillow for the existing animation tests and portable sync; it is not required for the base desktop.
