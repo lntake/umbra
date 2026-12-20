@@ -141,3 +141,5 @@ https://wiki.archlinux.org/title/Vulkan
 For a fresh desktop use [the stock Arch route](docs/arch-desktop.md).
 The current desktop.py deploy default still selects a workstation layout.
 Review the [optional Helium policy](docs/helium.md) before enabling it.
+
+For the optional PortCube Orbit trial, see [portable snapshot synchronization](docs/orbit-portable.md). Install python-pillow for the existing animation tests and portable sync; it is not required for the base desktop.

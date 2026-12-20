@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch Orbit snapshot directory (Umbra portable trial)
+PartOf=umbriel-session.target
+
+[Path]
+PathChanged=%h/.cache/orbit-wallpaper-engine
+Unit=umbra-orbit-sync.service

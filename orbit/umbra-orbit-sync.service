@@ -1,0 +1,9 @@
+[Unit]
+Description=Synchronize Orbit snapshots with Noctalia (Umbra portable trial)
+PartOf=umbriel-session.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=/usr/bin/python3 -B "%h/.local/libexec/umbra-orbit/portal.py" sync-portable
+TimeoutStartSec=180
