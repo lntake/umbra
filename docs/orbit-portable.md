@@ -51,7 +51,7 @@ outputs has not been verified. This trial is for a single-display host only.
 ## PortCube trial installation
 
 Run in Umbriel with Orbit already active and visible. Do not use stage,
-activate, detach or desktop.py deploy: those previous routes are unchanged.
+activate, detach or desktop.py deploy on the working trial host.
 Ensure the old umbra-orbit.service is inactive/not installed. Never start
 both sync mechanisms. Install the optional dependency on an updated Arch
 system:

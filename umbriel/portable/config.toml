@@ -7,4 +7,4 @@ autostart = ["noctalia"]
 files = ["bindings/standard.toml"]
 
 [include.optional]
-files = ["bindings/orbit.toml", "noctalia.toml"]
+files = ["bindings/orbit.toml", "outputs.toml", "noctalia.toml"]

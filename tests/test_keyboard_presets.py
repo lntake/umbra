@@ -94,7 +94,7 @@ class Presets(unittest.TestCase):
         template = (BASE / "config.toml").read_text()
         default = tomllib.loads(template)
         self.assertEqual(default["include"], {"files": ["bindings/standard.toml"],
-                                             "optional": {"files": ["bindings/orbit.toml", "noctalia.toml"]}})
+                                             "optional": {"files": ["bindings/orbit.toml", "outputs.toml", "noctalia.toml"]}})
         self.assertEqual(default["general"]["autostart"], ["noctalia"])
         self.assertNotIn("keybinds", default)
         for preset in ("standard", "personal"):
@@ -111,7 +111,7 @@ class Presets(unittest.TestCase):
                     names = inc["files"] + inc["optional"]["files"]
                     tables = []
                     for name in names:
-                        if name == "noctalia.toml":
+                        if name in ("noctalia.toml", "outputs.toml"):
                             continue
                         dest = d / name
                         dest.write_bytes((BASE / name).read_bytes())

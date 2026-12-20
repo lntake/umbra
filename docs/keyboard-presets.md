@@ -1,8 +1,7 @@
 # Portable keyboard presets
 
-This is a fresh-profile option. Existing desktops, desktop.py deploy,
-the legacy watcher and the installed Orbit trial are unchanged. Never
-layer this over a working keybind table or run deploy to select a preset.
+See [portable deployment](portable-deployment.md) for automatic staging on a fresh account.
+The manual alternative below is separate. Never layer presets on a working keybind table.
 
 ## Ownership and defaults
 
