@@ -121,5 +121,94 @@ class Animation(unittest.TestCase):
         self.assertRaises(RuntimeError,self.mode,'off')
         self.assertTrue(self.active and not self.layer)
 
+    def policy(self, *profiles):
+        def command(*args):
+            if args[2] == 'is-active':
+                return 'active'
+            if args[-1] == 'umbra-orbit-sync.service':
+                return
+            return self.run_command(*args)
+        self.g.update(run=command, profile=Mock(side_effect=profiles),
+                      legacy_watcher_inactive=lambda: True, login_ready=lambda: True)
+        return self.g['power']
+
+    def test_power_roundtrip(self):
+        power = self.policy('power-saver', 'power-saver', None, 'performance', 'balanced')
+        power()
+        power()
+        power()
+        self.assertTrue(self.g['auto_static']() and self.layer and not self.active)
+        power()
+        power()
+        self.assertTrue(self.active and not self.layer and not self.g['static_record'].exists())
+
+    def test_power_manual(self):
+        power = self.policy('power-saver', 'balanced')
+        self.mode('off')
+        power()
+        power()
+        self.assertTrue(self.layer and not self.active and not self.g['auto_static']())
+
+    def test_power_takeover(self):
+        power = self.policy('power-saver', 'balanced')
+        power()
+        self.mode('off')
+        power()
+        self.assertTrue(self.layer and not self.active and not self.g['auto_static']())
+
+    def test_power_cold_login(self):
+        self.active = False
+        self.policy('power-saver', 'balanced')
+        self.g['login']()
+        self.assertTrue(self.g['auto_static']() and self.layer and not self.active)
+        self.g['login']()
+        self.assertTrue(self.active and not self.layer)
+
+    def test_power_pending(self):
+        power = self.policy('power-saver', 'balanced')
+        power()
+        self.pending = ['edit']
+        self.assertRaises(RuntimeError, power)
+        self.assertFalse(self.active)
+
+    def test_power_changed_image(self):
+        power = self.policy('power-saver', 'balanced')
+        power()
+        self.png('red')
+        self.assertRaises(RuntimeError, power)
+        self.assertFalse(self.active)
+
+    def test_power_opt_in(self):
+        g = self.g
+        g['cfg'] = g['state']
+        with patch.object(g['sp'], 'check_output', return_value='balanced') as read:
+            self.assertIsNone(g['profile']())
+            read.assert_not_called()
+            link = g['cfg'] / 'noctalia/97-umbra-orbit-power.toml'
+            link.parent.mkdir()
+            link.symlink_to(g['base'] / link.name)
+            self.assertEqual(g['profile'](), 'balanced')
+            read.side_effect = FileNotFoundError()
+            self.assertIsNone(g['profile']())
+
+    def test_power_reads_after_lock(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        power = self.policy()
+        original = self.g['lock']
+        entered = Event()
+        current = 'power-saver'
+        def acquire(*args, **kwargs):
+            entered.set()
+            return original(*args, **kwargs)
+        self.g.update(lock=acquire, profile=lambda: current)
+        with ThreadPoolExecutor(1) as pool:
+            with original('cycle.lock'):
+                future = pool.submit(power)
+                self.assertTrue(entered.wait(2))
+                current = 'balanced'
+            future.result(timeout=3)
+        self.assertTrue(self.active and not self.layer)
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add optional Noctalia power profile handling for portable Orbit. See docs/orbit-power.md.
 - Order optional Orbit login recovery after the Umbriel session target for the portable Orbit trial. See docs/orbit-portable.md.
 
 - Add optional event-driven Orbit snapshot sync trial, with native output discovery, validated persistent PNGs and systemd path units. Preserve the legacy watcher. See [portable Orbit](docs/orbit-portable.md).
