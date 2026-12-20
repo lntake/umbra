@@ -196,12 +196,86 @@ def alacritty():
 
 static_record = state / 'static.json'
 
-def layer():
+def global_wallpaper():
     value = run('noctalia', 'msg', 'config-get', 'wallpaper.enabled')
     require(value in ('true', 'false'), 'Unknown wallpaper state')
     return value == 'true'
 
+surface_hook = cfg/'systemd/user'/f'{unit}.d'/'98-umbra-surfaces.conf'
+surface_file = cfg/'noctalia/98-umbra-orbit-surface.toml'
+
+
+def native_surface():
+    return (surface_hook.is_symlink() and
+            surface_hook.resolve() == base/'98-umbra-surfaces.conf')
+
+
+def owned_surface():
+    require(not surface_file.is_symlink(), 'Refusing symlink at Orbit surface path')
+    if not surface_file.exists():
+        return None
+    data = surface_file.read_text()
+    match = re.fullmatch(r'# Umbra Orbit surface\n\[wallpaper\.monitor\."([A-Za-z0-9_.-]+)"\]\nenabled = false\n', data)
+    require(match, f'Unexpected file at {surface_file}. Inspect before continuing.')
+    return match[1]
+
+
+def release_surface():
+    if owned_surface():
+        surface_file.unlink()
+        run('noctalia', 'msg', 'config-reload')
+
+
+def mapped(connector, namespace):
+    return any(row.split() == ['background', namespace, connector, 'yes']
+               for row in run('umbriel', 'layers').splitlines())
+
+
+def take_surface():
+    names = portable_outputs()
+    require(len(names) == 1, 'Native Orbit mode requires one output')
+    name = names[0]
+    # Renderer readiness can precede the compositor mapping the first frame.
+    login_wait(lambda: mapped(name, 'orbit-wallpaper-engine'),
+               f'Orbit background on {name}', seconds=3)
+    require(wallpaper() == run('noctalia', 'msg', 'wallpaper-get', name),
+            'Default and connector snapshots differ')
+    current = owned_surface()
+    require(current in (None, name), 'Output changed. Restore static mode first.')
+    try:
+        if not current:
+            data = f'# Umbra Orbit surface\n[wallpaper.monitor."{name}"]\nenabled = false\n'
+            with tempfile.TemporaryDirectory(dir=surface_file.parent) as folder:
+                src = Path(folder)/'surface'
+                src.write_text(data)
+                os.link(src, surface_file)
+            run('noctalia', 'msg', 'config-reload')
+        require(run('noctalia', 'msg', 'config-get', f'wallpaper.monitor.{name}.enabled') == 'false',
+                'Noctalia did not accept the monitor override')
+        if not global_wallpaper():
+            run('noctalia', 'msg', 'config-set', 'wallpaper.enabled', 'true')
+        require(global_wallpaper() and mapped(name, 'orbit-wallpaper-engine')
+                and not mapped(name, 'noctalia-wallpaper'), 'Check background layers')
+    except Exception:
+        release_surface()
+        raise
+
+
+def layer():
+    enabled = global_wallpaper()
+    return enabled and not (native_surface() and owned_surface())
+
+
 def set_layer(enabled):
+    if native_surface():
+        if not enabled:
+            take_surface()
+            return
+        release_surface()
+        if not global_wallpaper():
+            run('noctalia', 'msg', 'config-set', 'wallpaper.enabled', 'true')
+        require(layer(), 'Native wallpaper unavailable')
+        return
     run('noctalia', 'msg', 'config-set', 'wallpaper.enabled', str(enabled).lower())
     require(layer() == enabled, 'Wallpaper layer change unconfirmed')
 
@@ -250,6 +324,10 @@ def freeze(automatic=False):
         time.sleep(delay / 1000 + 1)
         require(ready_settings() == original and layer() and wallpaper() == snapshot,
                 'Wallpaper or renderer changed')
+        if native_surface():
+            names = portable_outputs()
+            require(len(names) == 1 and mapped(names[0], 'noctalia-wallpaper'),
+                    'No static wallpaper surface. Keeping Orbit running.')
         run('systemctl', '--user', 'stop', unit)
         require(service_state() == 'inactive' and layer(), 'Static mode unconfirmed')
     except Exception:
@@ -542,6 +620,10 @@ def sync_portable():
                         'Default wallpaper assignment not confirmed')
             print(f'Orbit snapshot synchronized: {name} -> {target}', flush=True)
 
+        if native_surface() and len(names) == 1 and not static_record.exists():
+            if not owned_surface() and renderer_id() == before and portable_ready():
+                take_surface()
+
         # No pruning during the trial: Noctalia or a disconnected monitor
         # may still reference an older persistent snapshot.
 
@@ -632,6 +714,10 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'release-surface':
+            require(native_surface(), 'Missing native surface hook')
+            release_surface()
+            sys.exit(0)
         if cmd == 'power':
             power()
             sys.exit(0)

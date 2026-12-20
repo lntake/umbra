@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Wait for Umbriel to map Orbit before suppressing the native wallpaper on the single-output trial.
+- Add opt-in single-output Orbit background ownership and exit cleanup. See [native surfaces](docs/orbit-surfaces.md).
 - Add optional Noctalia power profile handling for portable Orbit. See docs/orbit-power.md.
 - Order optional Orbit login recovery after the Umbriel session target for the portable Orbit trial. See docs/orbit-portable.md.
 
