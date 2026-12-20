@@ -1,5 +1,7 @@
 # Umbriel on CachyOS
 
+See [portable keyboard presets](docs/keyboard-presets.md) for the separate fresh profile. Both presets include Orbit shortcuts by default. Its Standard preset uses Super+Shift+K for help and Super+K for focus. The workstation instructions below remain unchanged.
+
 **First time tiling? Press Super+K for shortcuts.** Super+Shift+K opens the native cheatsheet. See [Shortcuts](#shortcuts).
 
 Run from the repository root as your desktop user. The Git repository holds the source of truth. Deployment manages Umbriel files and committed top-level Noctalia TOML fragments. No system configuration, package, greeter, bootloader, Plasma settings or Hyprland files are changed by desktop.py.

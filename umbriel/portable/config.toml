@@ -1,0 +1,10 @@
+# Fresh portable profile. Choose one preset. Orbit shortcuts are included by default.
+[general]
+mod_key = "Super"
+autostart = ["noctalia"]
+
+[include]
+files = ["bindings/standard.toml"]
+
+[include.optional]
+files = ["bindings/orbit.toml", "noctalia.toml"]

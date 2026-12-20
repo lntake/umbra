@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Extend Standard navigation and output controls, simplify Personal and add Swedish resizing, zoom and size cycling. See [presets](docs/keyboard-presets.md).
+- Align Personal playback and speaker keys with Standard through Noctalia, including while locked.
+- Add [portable keyboard presets](docs/keyboard-presets.md) with Standard selected by default and Orbit shortcuts included in both Standard and Personal.
 - Wait for Umbriel to map Orbit before suppressing the native wallpaper on the single-output trial.
 - Add opt-in single-output Orbit background ownership and exit cleanup. See [native surfaces](docs/orbit-surfaces.md).
 - Add optional Noctalia power profile handling for portable Orbit. See docs/orbit-power.md.

@@ -1,0 +1,130 @@
+# Portable keyboard presets
+
+This is a fresh-profile option. Existing desktops, desktop.py deploy,
+the legacy watcher and the installed Orbit trial are unchanged. Never
+layer this over a working keybind table or run deploy to select a preset.
+
+## Ownership and defaults
+
+Umbriel 1.1.0 [keybinds](https://docs.noctalia.dev/umbriel/keybinds/)
+and native includes handle selection. The installed example warns that an
+explicit keybind table replaces built-ins. Ship complete editable presets.
+Noctalia 5.8.0 [generates noctalia.toml](https://docs.noctalia.dev/noctalia/v5.8.0/templates/official/umbriel/)
+and supplies shell IPC. Keep its file optional and untouched. Orbit v0.2.0
+provides settings and control. The existing portal handles favourites, FPS
+and animation. No additional manager, startup service or plugin is needed.
+
+Standard is an Umbra adaptation of the upstream-style laptop layout.
+It uses Kitty, Super+H/J/K/L directional focus, Super+Space for the launcher,
+Super+M for maximize to edges and Super+Tab for scratchpad navigation.
+Super+Shift+B uses the desktop default browser. No ChatGPT or plugin
+shortcut is required. Personal uses Super+Space for the launcher, Super+E for Luciole and
+Super+W to close. It drops Super+Alt+Space, Super+Shift+F and Super+Q.
+Both Super+Shift+B and Super+Shift+Return launch the browser.
+Personal uses Alacritty, Super+M to minimize, Super+Tab for the next
+workspace and Super+L to cycle layouts. Standard cycles on Super+Alt+L.
+Both offer Alt+Tab and Alt+Shift+Tab switching, Print for annotation,
+Super+Ctrl+Tab for the last workspace and Super+O for pinning.
+Use Super+Ctrl+Shift+arrows to move a window to another output and
+Super+Alt+Shift+arrows to move the workspace. Test with adjacent outputs.
+Super+R and Super+Shift+R cycle sizes. Super+Ctrl+wheel zooms.
+
+Standard selects workspace 10 with Super+0. Personal uses Super+Alt+0.
+Both move a window there with Super+Shift+0. Personal uses the Swedish
+unshifted plus and zero keys with Super to increase and decrease primary
+extent by 0.05. Add Ctrl for secondary extent. Check the physical keys
+under the active layout after login. Standard retains Minus and Equal.
+Personal keeps silent transfers but omits numbered column selection,
+direct session exit and app launchers inherited from the earlier workflow.
+The separate Fish fav function
+is user-owned. Only if installed and desired, add this to Personal's keybinds.
+
+    "Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav # favourite wallpaper", repeat = false }
+
+Both use Super+Shift+K for native help, Super+E for Luciole and
+Super+Ctrl+Left/Right for column tabs, even without Orbit.
+For an already approved soul/umbriel-keybinds installation with include
+scanning enabled, optionally add this in Personal or replace Standard’s Super+K entry with
+`"Mod+K" = "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel"`.
+Check search after login. Super+Up still focuses up in Standard.
+
+## Hardware media keys
+
+Both presets use Noctalia 5.8.0 [media IPC](https://docs.noctalia.dev/noctalia/v5.8.0/ipc/media-and-ui/)
+for the active MPRIS player. Personal previously used playerctl. The
+Umbriel 1.1.0 bindings match Standard for playback and speaker volume,
+including while locked. Personal keeps its existing microphone policy.
+Test play/pause, next, previous, mute and volume with the intended player
+selected in Noctalia before and after locking. With several players the
+target may differ from playerctl. For unlocked-only control remove
+allow_when_locked from those six entries and validate before activation.
+
+## Test and install on a fresh account
+
+Run from the checkout with Python 3.11+, Umbriel and Noctalia installed.
+Use the normal desktop user. The tests validate temporary files only.
+
+    python -IB tests/test_keyboard_presets.py --native
+
+For a fresh default XDG configuration, stage a private copy in Fish.
+This template covers startup and shortcuts only. Configure keyboard
+locale, outputs and other desktop preferences separately before use.
+
+    set stage (mktemp -d)
+    and cp -R umbriel/portable/. "$stage/"
+    and cp umbriel/personal.py "$stage/"
+    and umbriel config validate -c "$stage/config.toml"
+
+In the staged config keep bindings/standard.toml or change that single
+required file to bindings/personal.toml. Never include both. Check app
+choices before installation. Both use Luciole, wpctl, gio, xdg-settings
+and a configured browser. Personal uses Python for optional OCR. See [capture tools](capture-tools.md)
+for grim, slurp, Tesseract English/Swedish and wl-copy. Replace shortcuts
+for unavailable applications or install the corresponding dependencies.
+
+Both presets include the same six Orbit shortcuts by default through
+include.optional. Switching the required preset keeps this shared include.
+The shortcuts alone do not install or start Orbit. After setting up
+[portable Orbit](orbit-portable.md), verify the installed portal and tools.
+
+    test (realpath ~/.local/libexec/umbra-orbit/portal.py) = (realpath orbit/portal.py)
+    and test -x ~/.local/bin/orbit-wallpaper-settings
+    and test -x ~/.local/bin/orbit-wallpaper-control
+    and python3 -IB orbit/portal.py list
+
+Without Orbit, remove only `"bindings/orbit.toml"` from the optional
+files array in staging. Keep noctalia.toml. With Orbit, ensure these
+checks pass and at least two favourites are active. The six shortcuts are
+Super+Alt+Left/Right for previous/next favourite, Super+Alt+W for
+random, Super+Ctrl+W for settings, Super+Alt+A for animation and
+Super+Ctrl+Alt+A for 30/60 FPS. Test while animated with no pending edits.
+Restore the original shader and FPS. Do not load legacy bindings.toml or
+orbit-bindings.toml alongside this preset.
+
+For a new account only, reserve an absent directory before copying.
+Stop on any error. An existing directory or symlink blocks installation.
+
+    set target ~/.config/umbriel
+    umbriel config validate -c "$stage/config.toml"
+    and mkdir -p ~/.config
+    and mkdir "$target"
+    and cp -R "$stage/." "$target/"
+    and umbriel config validate
+
+For custom XDG paths use the actual configuration root instead.
+After login test focus, tabs, help, launcher, media and brightness.
+Verify all six Orbit actions if selected. Native validation cannot check
+installed applications, plugin visibility or physical key behaviour.
+
+## Switching and recovery
+
+For installations made from this template, back up the entire directory
+privately with cp -a before changes. Edit a separate copy, change only
+the relevant include, review the diff and validate the copy with -c.
+Preserve local edits and the generated Noctalia file. Replace only the
+reviewed config.toml after confirming the original has not changed.
+Validate again. To undo, restore the saved config after checking for
+intervening edits. For an entirely new installation move the new directory
+aside from another session before returning to defaults. Never overwrite
+an existing configuration on upgrade. Recheck upstream defaults and
+all four combinations when Umbriel or Noctalia changes.
