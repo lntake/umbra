@@ -3,9 +3,10 @@
 Use an ordinary user in an isolated Arch VM after the [stock session](arch-desktop.md)
 works. Requires Python 3.11+, Git, Umbriel and Noctalia. Use a clean public checkout.
 No system packages, login manager, plugins or user services are installed or started.
+Use the [Arch package list](arch-packages.txt) for Standard and add Alacritty for Personal.
 The historical packages.txt is a workstation list. See [preset dependencies](keyboard-presets.md)
 for Kitty, Alacritty, browser setup, wpctl and optional OCR. The six shared shortcuts
-require [Orbit and its portal](orbit-portable.md) to work. Installing shortcuts alone
+require [Orbit and its portal](orbit-fresh.md) to work. Installing shortcuts alone
 does not provision the renderer. Keep the existing watcher and portable trial separate.
 
 ## Review and test

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Add the portable Orbit renderer drop-in and single-display VM provisioning steps for standalone Orbit v0.2.0.
+- Document the Arch package resolution for both presets and keep the stock session test separate from portable configuration installation.
 - Change validate and deploy to portable defaults. Use --legacy for workstation files. Add preset selection, optional outputs, conflict checks and recovery. See [deployment](docs/portable-deployment.md).
 - Extend Standard navigation and output controls, simplify Personal and add Swedish resizing, zoom and size cycling. See [presets](docs/keyboard-presets.md).
 - Align Personal playback and speaker keys with Standard through Noctalia, including while locked.
