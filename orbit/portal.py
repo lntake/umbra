@@ -381,6 +381,52 @@ def legacy_watcher_inactive():
     return result.returncode in (3, 4)
 
 
+def login_wait(probe, description, seconds=30):
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            if probe():
+                return
+        except (OSError, ValueError, RuntimeError, sp.SubprocessError):
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Timed out waiting for ' + description)
+        time.sleep(0.5)
+
+
+def login_ready():
+    status = api('status', '--json')
+    outputs = status['outputs']
+    return (status['renderer']['state'] == 'active' and
+            status['readiness'] == 'ready' and status['animation'] == 'normal'
+            and outputs['active_surfaces'] == outputs['count'] > 0)
+
+
+def login():
+    require(session(), 'Run in Umbriel')
+    require(legacy_watcher_inactive(), 'Legacy watcher active')
+    login_wait(lambda: run('systemctl', '--user', 'is-active',
+                           'umbriel-session.target') == 'active', 'Umbriel session')
+    login_wait(lambda: isinstance(layer(), bool), 'Noctalia IPC')
+    with lock('cycle.lock', wait=True):
+        if not layer():
+            set_layer(True)
+        if static_record.exists():
+            print('Static mode preserved')
+            return
+        try:
+            run('systemctl', '--user', 'start', unit)
+            login_wait(login_ready, 'visible Orbit surfaces')
+            set_layer(False)
+        except Exception:
+            print('Orbit startup failed. Restoring Noctalia wallpaper.', file=sys.stderr)
+            set_layer(True)
+            raise
+    print('Orbit login ready', flush=True)
+    # A sync failure must leave a healthy renderer alone.
+    run('systemctl', '--user', 'start', 'umbra-orbit-sync.service')
+
+
 def sync_portable():
     """Optional event-driven sync; do not start Orbit or change layer/theme."""
     require(session(), 'Run in Umbriel')
@@ -517,6 +563,9 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'login':
+            login()
+            sys.exit(0)
         if cmd == 'animation':
             require(len(sys.argv) == 3, 'Use animation status, off, on or toggle')
             animation(sys.argv[2])
@@ -530,7 +579,7 @@ if __name__=='__main__':
     except BlockingIOError:
         if sys.argv[1:] == ['animation', 'toggle']:
             fps_notify('Orbit busy. Retry when idle.')
-        if sys.argv[1] in ('animation', 'watch'):
+        if sys.argv[1] in ('animation', 'watch', 'login'):
             sys.exit('Orbit busy. Retry when idle.')
         if sys.argv[1] == 'fps':
             if sys.argv[2:] == ['cycle']:

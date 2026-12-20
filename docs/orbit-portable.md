@@ -171,3 +171,60 @@ for an earlier assignment, no duplicate assignment of identical bytes
 and an active path unit. Reverse just this incremental patch with
 git apply -R after checking it with git apply -R --check to restore the
 normal-only guard.
+
+## Optional Umbriel login trial after fc1a1c0
+
+This supersedes the manual-login limitation above for the single-output trial.
+PortCube's Umbriel 1.1.0 target exposes the Wayland environment and pulls
+in neither renderer nor path. Noctalia 5.8.0 is a compositor autostart app
+without a service. Orbit v0.2.0 has a Hyprland install target. Keep the
+existing renderer drop-in and the sync links above. Only the new login unit
+is enabled under umbriel-session.target. Explicit After=umbriel-session.target
+orders process creation after the compositor session. On a cold boot with
+systemd 262.2 the desktop guard failed 178 ms before the target was reached.
+Waiting inside Python cannot refresh an inherited desktop environment.
+Keep the guard and the separate readiness check for Noctalia IPC.
+For existing linked units run systemctl --user daemon-reload after verification.
+Check journalctl --user -b -o short-monotonic for target activation before
+helper startup and then Orbit login ready in animated mode. A manual retry
+does not verify cold startup. To revert the ordering change remove the new
+After line from the login unit and reload the user manager.
+The renderer retains its After=umbriel-session.target ordering. The helper
+exits after startup. RemainAfterExit records completion without a daemon.
+
+With the previous trial installed, verify the current Noctalia wallpaper
+is a working local image and save its path and wallpaper.enabled value.
+Run python -IB tests/test_orbit_login.py from the checkout. Use Fish:
+
+    set loginunit (realpath orbit/umbra-orbit-login.service)
+    systemd-analyze --user verify "$loginunit"
+    and systemctl --user enable "$loginunit"
+
+Check that the target Wants includes the login unit. Do not enable the
+renderer separately. Log out and back in with no static record. Check
+animation status, the path and the login journal. Repeat after animation
+off, confirm the renderer stays inactive and the static image is visible,
+then use animation on. Check logout and unrelated sessions separately.
+The helper preserves static.json and enables the selected static wallpaper
+while waiting for Orbit. It hides that layer only after normal animation
+and all reported surfaces are ready. Sync failure leaves Orbit running.
+The fallback requires responsive Noctalia and a usable selected wallpaper.
+It cannot recover a later renderer crash. A failed login unit can be retried
+with systemctl --user restart umbra-orbit-login.service after fixing the cause.
+
+To undo, enable the static layer with noctalia msg config-set wallpaper.enabled
+true and check visibility with Orbit stopped. Disable the login unit with
+systemctl --user disable --now umbra-orbit-login.service. Stop the sync path
+and service as described above. Restore the selected image if needed.
+Remove the new unit link before reversing the incremental patch.
+
+### Single-display login verification — 2026-12-20
+
+Verified on Arch Linux with Umbriel 1.1.0, Noctalia 5.8.0,
+Orbit v0.2.0 and systemd 262.2.
+
+- Animated cold boot reached renderer readiness with one active surface.
+- Static cold boot preserved the wallpaper record and stopped renderer.
+- Animation restoration recovered the previous shader and FPS.
+- All 41 Orbit and Helium regression tests passed.
+- Multi-display login, logout cleanup and live failure recovery remain unverified.

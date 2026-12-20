@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore Umbra wallpaper at Umbriel login
+PartOf=umbriel-session.target
+After=umbriel-session.target
+Wants=umbra-orbit-sync.path
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -IB %h/.local/libexec/umbra-orbit/portal.py login
+RemainAfterExit=yes
+
+[Install]
+WantedBy=umbriel-session.target
