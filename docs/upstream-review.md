@@ -94,3 +94,18 @@ Helium tab strip. Chromium accepted BrowserThemeColor and refreshed a
 manual change live. The [optional integration](helium.md) restricts the
 privileged write to a single colour. Umbriel requires no additional binding,
 daemon or browser policy privileges. Verify both ends after upgrades.
+
+## 20 December 2026 · Orbit on PortCube
+
+Stock Orbit v0.2.0 (dfbf5e2) compiles and renders on Umbriel 1.1.0 with
+Intel Iris Xe. Its AMD-style gpu_busy_percent counter is absent on this
+laptop. Keep the upstream governor, but do not assume energy management.
+UPower and power-profiles-daemon are active; no additional power manager
+is needed for the planned trial. Noctalia 5.8.0 exposes native wallpaper,
+power-profile and greeter-sync commands; use these before adding glue.
+
+The fixed cache directory, atomic PNG replacement, idle snapshot behaviour
+and systemd path monitoring with a two-second settling interval were
+verified on PortCube. See [portable Orbit trial](orbit-portable.md) for
+the opt-in sync, dependencies, limits, acceptance tests and rollback.
+Keep legacy watcher and GABECUBE configuration untouched until parity.

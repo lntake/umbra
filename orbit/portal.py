@@ -318,6 +318,119 @@ def sync_image():
     print(run('noctalia','msg','wallpaper-set',target),flush=True)
     for p in sorted(state.glob('orbit-*.png'),key=lambda p:p.stat().st_mtime_ns,reverse=True)[6:]:
         if p!=target: p.unlink(missing_ok=True)
+def portable_outputs():
+    """Use connector names, never focus, for snapshot selection."""
+    outputs = json.loads(run('umbriel', 'outputs', '--json'))
+    require(isinstance(outputs, list), 'Unexpected Umbriel output list')
+    names = []
+    for output in outputs:
+        if output['enabled'] is True:
+            name = output['name']
+            require(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_.-]+', name)
+                    and name not in ('.', '..'), 'Invalid output connector')
+            names.append(name)
+    require(len(names) == len(set(names)), 'Duplicate output connectors')
+    return sorted(names)
+
+
+def portable_snapshot(connector):
+    """Validate immutable bytes from Orbit's atomically replaced PNG."""
+    from io import BytesIO
+    from PIL import Image
+
+    # Orbit v0.2.0 uses HOME/.cache even with a custom XDG_CACHE_HOME.
+    source = home / '.cache/orbit-wallpaper-engine' / (connector + '.png')
+    require(source.is_file() and not source.is_symlink(),
+            f'Missing regular snapshot for {connector}')
+    data = source.read_bytes()
+    with Image.open(BytesIO(data), formats=['PNG']) as png:
+        png.verify()
+    with Image.open(BytesIO(data), formats=['PNG']) as png:
+        png.load()
+        require(png.convert('RGB').getbbox() and
+                png.convert('RGBA').getchannel('A').getbbox(),
+                f'Empty or transparent snapshot for {connector}')
+    target = state / ('orbit-' + hashlib.sha256(data).hexdigest()[:16] + '.png')
+    if target.exists() or target.is_symlink():
+        require(not target.is_symlink() and target.is_file() and target.read_bytes() == data,
+                f'Unexpected existing snapshot: {target}')
+    else:
+        with tempfile.NamedTemporaryFile(dir=state, delete=False) as out:
+            temporary = Path(out.name)
+            try:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+                os.replace(temporary, target)
+            finally:
+                temporary.unlink(missing_ok=True)
+    return target
+
+
+def portable_ready():
+    status = api('status', '--json')
+    outputs = status['outputs']
+    return (status['renderer']['state'] == 'active' and
+            status['readiness'] == 'ready' and status['animation'] in ('intro', 'normal') and
+            outputs['active_surfaces'] == outputs['count'] > 0)
+
+
+def legacy_watcher_inactive():
+    result = sp.run(['systemctl', '--user', 'is-active', '--quiet', 'umbra-orbit.service'],
+                    timeout=10)
+    return result.returncode in (3, 4)
+
+
+def sync_portable():
+    """Optional event-driven sync; do not start Orbit or change layer/theme."""
+    require(session(), 'Run in Umbriel')
+    require(legacy_watcher_inactive(), 'Do not run alongside the legacy Orbit watcher')
+    with lock('cycle.lock', wait=True):
+        if static_record.exists() or service_state() != 'active':
+            return
+        if not portable_ready():
+            return
+        before = renderer_id()
+        names = portable_outputs()
+        if not names:
+            return
+
+        # Validate all enabled outputs before modifying any Noctalia settings.
+        # Missing or temporarily invalid images leave the existing wallpaper alone.
+        try:
+            targets = {name: portable_snapshot(name) for name in names}
+        except (OSError, RuntimeError) as error:
+            print(f'Portable sync skipped: {error}', file=sys.stderr)
+            return
+        if (not portable_ready() or renderer_id() != before
+                or portable_outputs() != names):
+            return
+
+        for name, target in targets.items():
+            current = run('noctalia', 'msg', 'wallpaper-get', name)
+            if len(names) == 1:
+                # Match legacy static mode and establish the default palette.
+                # On multiple displays do not overwrite the global default.
+                default = run('noctalia', 'msg', 'wallpaper-get')
+                if current == str(target) and default == str(target):
+                    continue
+                args = ('wallpaper-set', str(target))
+            else:
+                if current == str(target):
+                    continue
+                args = ('wallpaper-set', name, str(target))
+            run('noctalia', 'msg', *args)
+            require(run('noctalia', 'msg', 'wallpaper-get', name) == str(target),
+                    f'Wallpaper assignment not confirmed for {name}')
+            if len(names) == 1:
+                require(run('noctalia', 'msg', 'wallpaper-get') == str(target),
+                        'Default wallpaper assignment not confirmed')
+            print(f'Orbit snapshot synchronized: {name} -> {target}', flush=True)
+
+        # No pruning during the trial: Noctalia or a disconnected monitor
+        # may still reference an older persistent snapshot.
+
+
 def watch():
     require(session(),'Only launch from Umbriel')
     with lock('watch.lock'):
@@ -412,7 +525,7 @@ if __name__=='__main__':
             require(len(sys.argv) == 3, 'Use fps status, fps cycle, fps 30 or fps 60')
             fps(sys.argv[2])
             sys.exit(0)
-        {'stage':stage,'activate':activate,'detach':detach,'sync':sync,'watch':watch,'helium':helium,
+        {'stage':stage,'activate':activate,'detach':detach,'sync':sync,'sync-portable':sync_portable,'watch':watch,'helium':helium,
          'list':show,'use':lambda:cycle(None),'random':lambda:cycle(0),'alacritty':alacritty,'next':lambda:cycle(1),'prev':lambda:cycle(-1)}[cmd]()
     except BlockingIOError:
         if sys.argv[1:] == ['animation', 'toggle']:

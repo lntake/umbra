@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional event-driven Orbit snapshot sync trial, with native output discovery, validated persistent PNGs and systemd path units. Preserve the legacy watcher. See [portable Orbit](docs/orbit-portable.md).
+
 
 - Added optional Noctalia browser colour integration, offline tests and removal instructions.
 - Documented the stock Arch desktop trial, optional terminal examples and the workstation display limitation.
