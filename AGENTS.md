@@ -23,6 +23,14 @@ For each affected area, check both Umbriel and Noctalia first. Use the
    unknowns and test them before relying on them. Refresh the review when a
    decision changes, when upstream changes affect it, and before each release.
 
+## Keep the desktop minimal
+
+Use the upstream stack, configuration and reviewed integrations first. Outside
+Orbit, add code only after documenting why existing options cannot do the job.
+Keep Orbit adaptations small too. Test the stock session first on new hosts.
+Preserve functioning services, shortcuts and display layouts. Keep personal
+choices optional and avoid enabling third-party plugins without explicit consent.
+
 ## Reproducibility
 
 Everything necessary to recreate the desktop must be documented in the repository.

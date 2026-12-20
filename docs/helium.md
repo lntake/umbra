@@ -1,0 +1,88 @@
+# Optional Helium colour integration
+
+Use only on a personal machine where every affected browser user accepts
+a fixed theme. This is separate from desktop.py. Umbriel manages windows.
+Noctalia generates the palette. Chromium watches policy changes. The only
+privileged runtime component writes a six-digit RGB colour.
+
+## Impact
+
+A managed BrowserThemeColor overrides manual theme selection for compatible
+browsers across this machine. Any process running as the installing UID can
+invoke the colour writer without a password. The sudoers entry is tied to
+that numeric UID. Remove it before transferring the account or reusing its UID.
+Never make a policy directory or JSON file user-writable. Do not combine this
+with another policy writer, an enterprise policy or an Omarchy theme hook.
+
+The installer runs its own admin phase with sudo. Review the trusted script
+before use. Keep the original version for removal. A local file scan cannot
+detect every externally managed policy. Inspect chrome://policy first.
+If a previous test or another owner controls this key, stop and identify it.
+The installer refuses conflicting local policy files and existing target paths.
+
+## Requirements and installation
+
+Arch, Python 3.11+, sudo with visudo, enabled sudoers.d includes and argument
+regex support (1.9.10+), Noctalia 5.8 in a running user session, and a browser
+that reads /etc/chromium/policies/managed. Tested with helium-browser-bin
+0.23.4.1-1. Confirm the policy is recognized in chrome://policy.
+Run from the repo as your normal desktop user. Skip install if already active.
+
+```sh
+python -IB tests/test_helium.py
+python -IS integrations/helium/umbra-helium.py install
+python -IS integrations/helium/umbra-helium.py check
+```
+
+The generated files under XDG_CONFIG_HOME are noctalia/97-umbra-helium.toml
+and noctalia/templates/umbra-helium.hex. Noctalia renders the primary hex
+digits under XDG_CACHE_HOME/umbra/helium.hex. The synchronous hook uses
+sudo -kn to ignore cached credentials. The account rule is in
+/etc/sudoers.d/99-umbra-helium and the root-owned program is
+/usr/local/bin/umbra-helium-color. It validates the argument and target,
+locks the directory and replaces /etc/chromium/policies/managed/umbra-helium.json
+atomically when the colour changes. No polling service is installed.
+
+## Verify and recover
+
+Check compares generated files. It cannot confirm browser rendering. Keep
+Helium open, record the current palette with `noctalia msg color-scheme-get`,
+then switch to a contrasting palette. For the wallpaper m3-content setup:
+
+```sh
+noctalia msg color-scheme-set builtin Gruvbox
+python -IS integrations/helium/umbra-helium.py check
+```
+
+Wait for the tab strip to change. Check the policy value in chrome://policy.
+Restore the original palette (use the line below only for m3-content).
+
+```sh
+noctalia msg color-scheme-set wallpaper m3-content
+python -IS integrations/helium/umbra-helium.py check
+```
+
+If unchanged, compare the two reported colours. Check template errors and
+sudoers ordering. Do not loosen permissions. For removal, run the matching
+installer from the original account before an incompatible upgrade.
+
+```sh
+python -IS integrations/helium/umbra-helium.py remove
+```
+
+Confirm the policy disappears and reselect GTK if necessary. Empty directories
+may remain. Modified integration files can block automatic removal. If a
+cleanup fails, have an administrator inspect the named files, revoke the
+dedicated sudoers rule first and validate with visudo -c. Never clear a shared
+policy directory. Reverting a Git commit does not uninstall a live integration.
+
+## Evidence and limits
+
+Static and live manual policy changes worked. The installed template and policy
+matched once. Confirm two automatic palette changes, logout/login and removal
+before wider deployment. Offline tests substitute a temporary policy directory
+and current UID. They exercise neither sudoers nor the browser.
+
+[Noctalia templates](https://docs.noctalia.dev/noctalia/v5.8.0/theming/templates/) ·
+[Chromium policy definition](https://chromium.googlesource.com/chromium/src/+/main/components/policy/resources/templates/policy_definitions/Miscellaneous/BrowserThemeColor.yaml) ·
+[sudoers](https://man.archlinux.org/man/sudoers.5)
