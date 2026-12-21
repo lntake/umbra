@@ -98,7 +98,7 @@ def deploy(source=None):
         validate(source)
     install(source or root, files)
 
-def portable(action, profile, preset):
+def portable(action, profile, preset, guided=None):
     """Stage only public, portable inputs. Existing includes stay user-owned."""
     if action == "deploy":
         require(os.getuid()!=0, "Run as your desktop user")
@@ -159,6 +159,9 @@ def portable(action, profile, preset):
                 if path.exists():
                     require(path.is_file(), f"Review {path}")
                     copy(path, stage/f)
+        if guided:
+            import runpy
+            runpy.run_path(str(checkout("guided.py")))["configure"](stage, selected, preset, guided)
         native_validate(stage)
         if action == "deploy":
             install(stage, [*selected, main_file], portable_mode=True)
@@ -251,6 +254,7 @@ if __name__ == "__main__":
     for name in ("validate", "deploy"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--monitors", type=Path, help="external monitor TOML")
+        cmd.add_argument("--guided", help="fresh installer choices from install.sh")
         choice = cmd.add_mutually_exclusive_group()
         choice.add_argument("--preset", choices=presets)
         choice.add_argument("--legacy", action="store_true", help="workstation files, overwrites managed destinations")
@@ -268,4 +272,4 @@ if __name__ == "__main__":
         if args.legacy:
             with_layout(validate if args.command == "validate" else deploy, path)
         else:
-            portable(args.command, path, args.preset)
+            portable(args.command, path, args.preset, args.guided)

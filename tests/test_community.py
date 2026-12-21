@@ -1,0 +1,36 @@
+import itertools,runpy,tomllib,unittest
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+g=runpy.run_path(str(root/'guided.py'))
+
+class Community(unittest.TestCase):
+    def test_combinations(self):
+        for bits in itertools.product([False,True],repeat=len(g["PLUGINS"])):
+            names=[k for k,on in zip(g['PLUGINS'],bits) if on]
+            d=tomllib.loads(g['bar'](names))
+            b=d['bar']['default']
+            ids=sum([b[k] for k in ('start','center','end')],[])
+            self.assertEqual(len(ids),len(set(ids)))
+            self.assertEqual(d['widget']['umbra_date']['format'],'{:%a %d %b}')
+            for key,entry in g['WIDGETS'].items():
+                name='umbra_'+key
+                self.assertEqual(name in ids,key in names)
+                self.assertEqual(name in d['widget'],key in names)
+                if key in names:self.assertEqual(d['widget'][name]['type'],entry)
+            self.assertNotIn('umbra_ssh',ids)
+            if 'keys' in names:
+                self.assertTrue(d['plugin_settings']['soul/umbriel-keybinds']['scan_includes'])
+            if 'todo' in names:
+                self.assertFalse(d['widget']['umbra_todo']['show_label'])
+            order=['notes','todo','send','keys']
+            self.assertEqual(b['start'],['workspaces','clipboard']+['umbra_'+k for k in order if k in names])
+            self.assertEqual(b['end'][:4],['media','audio_visualizer','umbra_media_gap','tray'])
+            if 'send' in names:
+                self.assertEqual(d['plugin_settings']['0rgl/localsend-plus'],dict(visibility='hidden',auto_accept='off'))
+    def test_invalid(self):
+        for bad in ['cat,cat','', 'cat,other','none,cat','../cat']:
+            self.assertRaises(SystemExit,g['widget_names'],bad)
+    def test_none(self):
+        self.assertEqual(g['widget_names']('none'),[])
+
+if __name__=='__main__': unittest.main()

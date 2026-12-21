@@ -17,7 +17,24 @@ state.mkdir(parents=True,exist_ok=True)
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 def run(*a):
-    return sp.check_output(a,text=True,timeout=90).strip()
+    if a[:3] != ('noctalia', 'msg', 'wallpaper-get'):
+        return sp.check_output(a,text=True,timeout=90).strip()
+    # Read-only IPC can briefly fail while Noctalia starts. Never replay a write.
+    for attempt in range(4):
+        try:
+            return sp.check_output(a, text=True, timeout=5, stderr=sp.PIPE).strip()
+        except sp.CalledProcessError as error:
+            reason = (error.stderr or '').strip()
+            transient = ('Resource temporarily unavailable' in reason or
+                         'noctalia is not running' in reason)
+            if not transient or attempt == 3:
+                print(reason, file=sys.stderr)
+                raise
+        except sp.TimeoutExpired:
+            if attempt == 3:
+                raise
+        print(f'Noctalia wallpaper read pending, retry {attempt+1}/3', file=sys.stderr)
+        time.sleep(0.5 * 2**attempt)
 def lock(name, *, wait=False):
     f=(state/name).open('a')
     try:
@@ -564,7 +581,10 @@ def login():
             try:
                 run('systemctl', '--user', 'start', unit)
                 login_wait(login_ready, 'visible Orbit surfaces')
-                set_layer(False)
+                # A fresh account has no validated snapshot yet. Native sync
+                # takes the surface after persisting and confirming the PNG.
+                if not native_surface() or owned_surface():
+                    set_layer(False)
             except Exception:
                 print('Orbit startup failed. Restoring Noctalia wallpaper.', file=sys.stderr)
                 set_layer(True)
@@ -572,6 +592,42 @@ def login():
     print('Orbit login ready', flush=True)
     # A sync failure must leave a healthy renderer alone.
     run('systemctl', '--user', 'start', 'umbra-orbit-sync.service')
+
+
+def request_greeter(static=False):
+    """Submit one initial request. Noctalia owns any subsequent updates."""
+    ticket = state/'greeter-request'
+    if ticket.is_symlink() or not ticket.is_file():
+        return
+    mode = ticket.read_text().strip()
+    if mode not in ('auto', 'once'):
+        return
+    if static:
+        login_wait(lambda: session() and global_wallpaper() and
+                   run('noctalia','msg','wallpaper-get').lower() == 'color:#241738',
+                   'Umbra static wallpaper')
+    def ready():
+        if static:
+            return session() and global_wallpaper() and run('noctalia','msg','wallpaper-get').lower() == 'color:#241738'
+        names = portable_outputs()
+        return (session() and len(names) == 1 and native_surface()
+                and owned_surface() == names[0] and global_wallpaper()
+                and not static_record.exists() and mapped(names[0], 'orbit-wallpaper-engine')
+                and wallpaper() == run('noctalia', 'msg', 'wallpaper-get', names[0]))
+    if not ready():
+        return
+    first = None if static else wallpaper()
+    time.sleep(2)
+    if not ready() or (not static and first != wallpaper()):
+        return
+    # Consume before launching so cancellation cannot create a prompt loop.
+    ticket.unlink()
+    print('Requesting one Noctalia greeter sync', flush=True)
+    run('noctalia', 'msg', 'greeter-sync')
+    if mode == 'auto':
+        run('noctalia','msg','config-set','shell.greeter_sync.auto_sync','true')
+        require(run('noctalia','msg','config-get','shell.greeter_sync.auto_sync') == 'true',
+                'Check Noctalia Auto-Sync Greeter setting')
 
 
 def sync_portable():
@@ -624,8 +680,13 @@ def sync_portable():
             if not owned_surface() and renderer_id() == before and portable_ready():
                 take_surface()
 
-        # No pruning during the trial: Noctalia or a disconnected monitor
-        # may still reference an older persistent snapshot.
+    try:
+        request_greeter()
+    except Exception as error:
+        print(f'Greeter sync unconfirmed: {error}', file=sys.stderr)
+
+    # No pruning during the trial: Noctalia or a disconnected monitor
+    # may still reference an older persistent snapshot.
 
 
 def watch():
@@ -714,6 +775,9 @@ def detach():
 if __name__=='__main__':
     try:
         cmd=sys.argv[1]
+        if cmd == 'static-greeter':
+            request_greeter(static=True)
+            sys.exit(0)
         if cmd == 'release-surface':
             require(native_surface(), 'Missing native surface hook')
             release_surface()

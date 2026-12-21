@@ -1,0 +1,153 @@
+"""Fresh-install preferences. Called by desktop.py after package resolution."""
+from pathlib import Path
+import json
+import tomllib
+
+WIDGETS = {
+    'cat': 'dotnetrob/cat:cat',
+    'todo': 'nightwatch75/todo:todo',
+    'notes': 'ahmedhossamdev/sticky-notes:bar',
+    'keys': 'soul/umbriel-keybinds:bar',
+    'settings': '0rz0rz0rz/umbriel-settings:settings',
+    'send': '0rgl/localsend-plus:widget',
+}
+PLUGINS = {key: entry.split(':')[0] for key, entry in WIDGETS.items()}
+PLUGINS['ssh'] = 'cleboost/ssh-launcher'
+
+def widget_names(choice):
+    names = [] if choice == 'none' else choice.split(',')
+    if len(set(names)) != len(names) or any(k not in PLUGINS for k in names):
+        raise SystemExit('Invalid community widget selection')
+    return names
+
+def bar(names):
+    left = ['workspaces', 'clipboard']
+    left += ['umbra_' + key for key in ('notes','todo','send','keys') if key in names]
+    center = (['umbra_cat','spacer'] if 'cat' in names else []) + ['umbra_date', 'clock']
+    right = ['media','audio_visualizer','umbra_media_gap','tray','notifications','bluetooth','network','volume','brightness','battery','control-center','session']
+    if 'settings' in names:
+        right.insert(right.index('control-center'), 'umbra_settings')
+    text = f'''[bar.default]
+start = {json.dumps(left)}
+center = {json.dumps(center)}
+end = {json.dumps(right)}
+margin_edge = 5
+radius = 26
+thickness = 28
+background_opacity = 0.61
+concave_edge_corners = false
+
+[widget.umbra_media_gap]
+type = "spacer"
+
+[widget.umbra_date]
+type = "clock"
+format = "{{:%a %d %b}}"
+
+[widget.media]
+type = "media"
+peek = true
+max_length = 220
+hide_when_no_media = true
+
+[widget.bluetooth]
+type = "bluetooth"
+peek = true
+
+[widget.network]
+type = "network"
+peek = true
+'''
+    for key in names:
+        if key not in WIDGETS:
+            continue
+        text += f'\n[widget.umbra_{key}]\ntype = "{WIDGETS[key]}"\n'
+        if key == 'todo':
+            text += 'show_label = false\n'
+    if 'keys' in names:
+        text += '\n[plugin_settings."soul/umbriel-keybinds"]\nscan_includes = true\n'
+    if 'send' in names:
+        text += '\n[plugin_settings."0rgl/localsend-plus"]\nvisibility = "hidden"\nauto_accept = "off"\n'
+    return text
+
+def configure(stage, selected, preset, choices):
+    profile, layout, browser, orbit, ocr, *options = choices.split(':')
+    mode = options[0] if options else 'no'
+    names = widget_names(options[1] if len(options)>1 else 'none')
+    if profile == 'minimal' and names:
+        raise SystemExit('Minimal uses the native shell')
+    if len(options)>2 or mode not in ('no','auto','once'):
+        raise SystemExit('Invalid login preference')
+    if (profile not in ('minimal','recommended','personal') or layout not in ('us','se')
+        or browser not in ('firefox','chromium','none') or orbit not in ('yes','no')
+        or ocr not in ('yes','no')):
+        raise SystemExit('Invalid fresh installation choices')
+    main = stage/'umbriel/config.toml'
+    if mode != 'no' and orbit == 'no':
+        startup = 'autostart = ["noctalia"]'
+        helper = 'python3 -IB "$HOME/.local/libexec/umbra/greeter.py" static-greeter'
+        if main.read_text().count(startup) != 1:
+            raise SystemExit("Review portable startup")
+        main.write_text(main.read_text().replace(startup, 'autostart = '+json.dumps(['noctalia',helper])))
+    auth = 'noctalia/95-umbra-appearance.toml'
+    selected[auth] = stage/auth
+    (stage/auth).write_text("""[lockscreen]
+wallpaper = ""
+blurred_desktop = false
+
+[wallpaper]
+enabled = true
+
+[wallpaper.default]
+path = "color:#241738"
+
+[theme]
+mode = "dark"
+source = "wallpaper"
+wallpaper_scheme = "m3-content"
+""")
+    with main.open('a') as f:
+        print(f'\n[input.keyboard]\nlayout = "{layout}"', file=f)
+        if profile != 'minimal':
+            print('\n[appearance]\nborder_width = 1\ncorner_radius = 10',file=f)
+    keys = stage/f'umbriel/bindings/{preset}.toml'
+    rows = keys.read_text().splitlines()
+    if ocr == 'no':
+        rows = [r for r in rows if 'personal.py" ocr' not in r]
+    if browser == 'none':
+        rows = [r for r in rows if 'xdg-settings get default-web-browser' not in r]
+    else:
+        rows=[r.split(' = ')[0] + f' = "spawn {browser}"' if 'xdg-settings get default-web-browser' in r else r for r in rows]
+    keys.write_text('\n'.join(rows)+'\n')
+    orbit_keys = 'umbriel/bindings/orbit.toml'
+    if orbit == 'no':
+        del selected[orbit_keys]
+        (stage/orbit_keys).unlink()
+    else:
+        # Only wave.frag ships upstream. Avoid unbound favourite actions.
+        path=stage/orbit_keys
+        path.write_text(''.join(r for r in path.read_text().splitlines(True) if ' favourite' not in r and ' wallpaper' not in r))
+    if profile != 'minimal':
+        terminal='Alacritty' if preset=='personal' else 'kitty'
+        pins=[terminal]
+        for app in ('luciole',browser):
+            if app=='none': continue
+            hits=[p.stem for p in Path('/usr/share/applications').glob('*.desktop')
+                  if p.stem.lower().split('.')[-1]==app]
+            if hits: pins.append(sorted(hits)[0])
+        name='noctalia/96-umbra-desktop.toml'
+        path=stage/name
+        selected[name]=path
+        path.write_text(f'''[dock]
+pinned = {json.dumps(pins)}
+
+{bar(names)}
+[theme.templates]
+builtin_ids = ["{terminal.lower()}", "luciole", "umbriel"]
+''')
+        if names:
+            enabled = [PLUGINS[k] for k in names]
+            with path.open('a') as f:
+                print('\n[plugins]\nenabled = '+json.dumps(enabled),file=f)
+    for file in stage.rglob('*.toml'):
+        tomllib.loads(file.read_text())
