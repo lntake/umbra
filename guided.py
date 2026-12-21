@@ -23,7 +23,7 @@ def widget_names(choice):
 def bar(names):
     left = ['workspaces', 'clipboard']
     left += ['umbra_' + key for key in ('notes','todo','send','keys') if key in names]
-    center = (['umbra_cat','spacer'] if 'cat' in names else []) + ['umbra_date', 'clock']
+    center = (['umbra_cat','spacer'] if 'cat' in names else []) + ['umbra_date', 'umbra_time_gap', 'clock']
     right = ['media','audio_visualizer','umbra_media_gap','tray','notifications','bluetooth','network','volume','brightness','battery','control-center','session']
     if 'settings' in names:
         right.insert(right.index('control-center'), 'umbra_settings')
@@ -39,6 +39,10 @@ concave_edge_corners = false
 
 [widget.umbra_media_gap]
 type = "spacer"
+
+[widget.umbra_time_gap]
+type = "spacer"
+anchor = true
 
 [widget.umbra_date]
 type = "clock"
