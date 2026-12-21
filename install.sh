@@ -249,6 +249,9 @@ if [[ $power == yes ]]; then
 fi
 if [[ $orbit == yes ]]; then systemctl --user enable umbra-orbit-login.service; fi
 umbriel config validate
+if [[ ,$widgets, == *,settings,* ]]; then
+    echo 'After login, open Umbriel Settings on the bar and choose Outputs to arrange monitors or change resolution and refresh rate. Use Try before keeping changes.'
+fi
 if [[ ,$widgets, == *,send,* ]]; then
     stage='LocalSend first login setup'
     systemd-run --user --collect --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build
