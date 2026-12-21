@@ -12,6 +12,10 @@ class Community(unittest.TestCase):
             ids=sum([b[k] for k in ('start','center','end')],[])
             self.assertEqual(len(ids),len(set(ids)))
             self.assertEqual(d['widget']['umbra_date']['format'],'{:%a %d %b}')
+            prefix = ['umbra_cat', 'spacer'] if 'cat' in names else []
+            self.assertEqual(b['center'], prefix + ['umbra_date', 'umbra_time_gap', 'clock'])
+            self.assertEqual(d['widget']['umbra_time_gap'], dict(type='spacer', anchor=True))
+            self.assertEqual([k for k in ids if d['widget'].get(k, {}).get('anchor')], ['umbra_time_gap'])
             for key,entry in g['WIDGETS'].items():
                 name='umbra_'+key
                 self.assertEqual(name in ids,key in names)
