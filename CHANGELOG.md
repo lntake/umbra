@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Offer searchable shortcuts, Umbriel Settings, SSH Launcher and optional LocalSend Plus with a hidden receiver. Reorder the bar, compact To Do and add native audio and Bluetooth widgets.
+- Add a compact bar with date and time and individual opt-in choices for Cat, To Do and Sticky Notes.
+- Use the packaged appearance-only authorization for automatic greeter matching. One-time matching grants no new permission.
+- Offer OpenSSH server setup and theme the lock screen and greeter on guided installs with automatic or one-time matching.
+- Add a fresh Arch installation trial with preset selection and immediate graphical startup. See [fresh installation](docs/fresh-install.md).
 - Add the portable Orbit renderer drop-in and single-display VM provisioning steps for standalone Orbit v0.2.0.
 - Document the Arch package resolution for both presets and keep the stock session test separate from portable configuration installation.
 - Change validate and deploy to portable defaults. Use --legacy for workstation files. Add preset selection, optional outputs, conflict checks and recovery. See [deployment](docs/portable-deployment.md).

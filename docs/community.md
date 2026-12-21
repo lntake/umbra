@@ -1,0 +1,32 @@
+# Optional bar widgets
+
+During a fresh Recommended or Personal install, choose Skip or Enable for each widget. Enter skips. Minimal keeps its native bar. Each plugin runs third-party code as your user. The built-in community source supplies its current revision. The versions below identify the source samples inspected for this trial. They are not version pins. Updates follow your Noctalia settings.
+
+| Plugin | Reviewed version | What it does |
+| --- | --- | --- |
+| dotnetrob/cat | 1.4.0 | Reads CPU statistics, loads a bundled font and opens a usage panel. |
+| nightwatch75/todo | 1.3.0 | Reads and writes a local task list, can play sounds and display reminders. |
+| ahmedhossamdev/sticky-notes | 1.4.1 | Runs a notes service, reads and writes notes, invokes local tools for storage and wallpaper colours, and opens selected web links. |
+| soul/umbriel-keybinds | 1.7.1 (upstream documentation only) | Click the keyboard to search included bindings. Caches shortcuts locally. |
+| 0rz0rz0rz/umbriel-settings | 0.2.1 | Can edit Umbriel and XDG defaults. Review changes before saving. |
+| 0rgl/localsend-plus | 1.5.1 | Builds the bundled 2.5.1 controller with the upstream locked installer. Starts hidden with automatic acceptance off. |
+| cleboost/ssh-launcher | 1.0.0 | Type /ssh in the launcher. Use trusted aliases and terminal options. Server setup remains independent. |
+
+ No user notes, task files or plugin code ship with Umbra.
+
+## Implementation and checks
+
+Umbriel 1.1 owns session startup and shortcut handling. Its native help remains on Super+Shift+K. Standard keeps Super+K for upward focus. No shortcut changes are necessary for bar widgets.
+
+Noctalia 5.8 provides [declarative plugin activation](https://docs.noctalia.dev/noctalia/v5.8.0/plugins/) and [named widget instances](https://docs.noctalia.dev/noctalia/v5.8.0/bar/widgets/). The guided profile writes only the selected IDs and their instances. With all plugins skipped it writes no plugin list. Noctalia owns downloads, compatibility checks, updates and plugin storage. Existing GUI overrides take precedence. An unavailable source or incompatible plugin may leave a selected widget absent. Check Settings → Plugins. The first login needs network access to fetch community code.
+
+Workspaces and clipboard lead the bar. Sticky Notes, To Do, LocalSend and Keybinds follow when selected. The launcher remains available by shortcut. Date and clock share the centre. Media hides when idle without a player. Network and media details expand on hover. The dock uses the installed terminal, file manager and selected browser desktop IDs. The trial does not import private application lists.
+
+Verify the bar after login and after reboot. Click each selected widget and open its panel. Check native launcher and clock, with and without a media player. Use Noctalia Settings → Bar to remove widget instances before disabling plugins in Settings → Plugins. Preserve plugin data. Desktop file rollback does not revert Noctalia settings or user data.
+
+
+## LocalSend on first login
+
+Umbriel 1.1 owns session startup. Noctalia 5.8 downloads selected plugins, manages their data and runs the controller. A transient user job waits up to 15 minutes for sign-in and the saved privacy settings before invoking the reviewed controller/update.sh once. There is no permanent Umbra transfer service. The helper uses Cargo and the upstream lockfile, including four yanked dependency versions reported by Cargo on UmbraLab. Review before release. UmbraLab passed all 14 upstream two-daemon tests on loopback. Live LAN exchange remains unverified.
+
+Inspect journalctl --user -u umbra-localsend-setup. If setup timed out before building, sign in and run python -IB first_login.py --build from this checkout. Run python -IB first_login.py to check without building. Disable the plugin in Noctalia to stop transfers. Package and Cargo files remain. Keep personal installations separate.

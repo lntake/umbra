@@ -30,7 +30,7 @@ Setting up a second desktop usually means choosing between copying a pile of mac
 
 Umbra targets Arch Linux and Arch-based distributions. You bring a working system and install packages with your usual tools. Umbra configures your desktop account. It leaves your bootloader and login manager alone.
 
-The portable setup works from this public repository. Community plugins are optional. The Orbit power and wallpaper integration has been tested on a single laptop display. Multi-monitor testing is still ahead.
+The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity, SSH and LocalSend. The Orbit power and wallpaper integration has been tested on a single laptop display. Multi-monitor testing is still ahead.
 
 ## Configuration
 
@@ -47,6 +47,8 @@ Both presets use native TOML. Umbriel places displays automatically unless you k
 | Super + Shift + K | Show keyboard shortcuts |
 
 ## Installation
+
+For a fresh Arch VM, see the [guided installation](docs/fresh-install.md). Run `bash install.sh` after cloning for the guided route. The steps below describe the manual route.
 
 > **Use a disposable VM for the first trial.** Take a snapshot before installing packages. File rollback only covers changes made by Umbra.
 

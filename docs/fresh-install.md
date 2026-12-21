@@ -1,0 +1,59 @@
+# Fresh Arch login trial
+
+Run `bash install.sh` as the desktop user on a disposable, freshly installed Arch VM with sudo, Git and working networking. Take a snapshot first. This runs a full pacman upgrade with default package answers. Authentication is still required. Use the manual route in [Arch desktop](arch-desktop.md) for existing desktops or for stock-session testing.
+
+Choose Standard (Kitty) or Personal (Alacritty and Swedish resize bindings). From SSH, leave tty1 at its login prompt. The installer starts Noctalia Greeter on the VM display and enables it for boot. Use the Proxmox console to sign in to Umbriel. A password is required. No desktop appears inside SSH. From tty2 you can also choose direct launch. On tty1 direct launch is the default to avoid stopping your own session. Direct launch retains console login. Run `start-umbriel` after future logins. Community plugins remain separate.
+
+Umbriel 1.1.0 provides start-umbriel and its session entry. Noctalia 5.8 starts from the portable configuration. Noctalia Greeter 1.7.3 supplies noctalia-greeter-session for greetd 0.10.3. The deployment CLI handles configuration only. This wrapper connects package installation, validation and native startup without a new session service. Existing display managers and configured greetd systems are outside its scope.
+
+Check for a visible greeter, successful password login, the shell, Super+Enter, Super+Shift+K and a second login after reboot. Process checks alone cannot confirm rendering. If startup fails use SSH to inspect `sudo journalctl -b -u greetd.service --no-pager`. The installer attempts to disable its new greetd service and restore the saved config and console when startup checks fail. It leaves packages and deployed desktop files installed.
+
+For manual recovery from SSH after this fresh greeter installation, use the actual printed backup directory in place of BACKUP. Disable only a service enabled by this trial.
+
+    sudo systemctl disable --now greetd.service
+    sudo cp -a BACKUP/config.toml /etc/greetd/config.toml
+    sudo systemctl start getty@tty1.service
+
+If the original default was multi-user.target, restore it with `sudo systemctl set-default multi-user.target`. See [file recovery](portable-deployment.md#recovery) for user configuration. Restore the VM snapshot for a full reset including packages.
+
+## Guided desktop trial on UmbraLab
+
+Choose Minimal for the base shell. Recommended and Personal add native bar and dock settings, dark wallpaper colours, and Noctalia templates for the terminal, Luciole and Umbriel. Personal defaults to Swedish and Alacritty. Keyboard layout applies to Umbriel only. The greeter keeps the system layout. Select Firefox, Chromium or neither. Both browser shortcuts use the selected executable. The installer asks xdg-mime to register the browser. OCR is available with Personal shortcuts. No private files or automatic login are included. See [optional community widgets](community.md).
+
+Select static to keep Noctalia wallpaper handling. Animated mode clones Orbit v0.2.0 at the reviewed commit and uses its standalone installer without starting a renderer over SSH. See docs/orbit-fresh.md for dependencies, version and recovery. The guided trial automates the single-output setup including the native surface hook. Noctalia keeps its wallpaper until the existing sync service can validate the first snapshot. The user login unit starts with Umbriel. Power mode adds the Noctalia profile hook and power-profiles-daemon. No battery thresholds are set. Only wave.frag is bundled, so only settings, animation and FPS controls are installed. No extra shaders are fetched.
+
+Keep this checkout in place. The VM trial is for a fresh account only. The desktop.py rollback command covers staged desktop files only. It cannot undo package upgrades, browser associations, Orbit files, systemd links or greeter changes. Restore the original snapshot before repeating a partially completed installation. Never run this on a working desktop.
+
+After signing in, check the selected terminal, browser and keyboard layout. Check the user journal for umbra-orbit-login.service and umbra-orbit-sync.service. Confirm one active background, a persistent PNG, and successful static/animated switching. A VirtIO GPU node does not guarantee acceleration. A powered desktop VM may lack power profiles. Never infer successful animation from a running service alone.
+
+## First sign-in
+
+Umbra applies its theme after the first desktop sign-in. Both modes request a static wallpaper, palette and display layout for the next login. These are visible to other users. The lock screen inherits the desktop wallpaper independently and does not capture windows. A dark purple background is used until Orbit supplies a validated snapshot, or permanently for static installations unless changed.
+
+1. Match desktop automatically (recommended). After the initial request, Noctalia 5.8 handles subsequent wallpaper, colour, mode and font changes using shell.greeter_sync.auto_sync. The installer enables the packaged Noctalia Greeter appearance-only rule for the installing account. This is persistent and permits programs in that active local session to update the shared greeter appearance without another prompt. It does not enable automatic sign-in.
+2. Apply Umbra theme once. Only the initial update is requested. Later changes still affect the desktop and lock screen.
+
+Umbriel launches the static first-login check. Orbit uses its existing sync job. Both require global wallpaper support. Approve only expected authentication prompts. Only the automatic choice requests a managed permission. No custom rule, privilege override or PAM change is installed. A submitted request is consumed even if declined. Check Settings → Lock Screen → Auto-Sync Greeter to change the selection later. Verify after logout. Existing greeter state is backed up alongside the greetd configuration. Restore the VM snapshot for full recovery.
+
+## Remote access
+
+An active, enabled sshd.service is preserved without a prompt. Otherwise choose whether to leave SSH unchanged (default) or install Arch's openssh package and enable sshd.service immediately and at boot. The installer never disables an existing service or edits firewall rules, keys or sshd_config. Verify access from another machine before relying on it. The SSH trial launcher requires an already reachable VM. Local installation can enable SSH for the first time.
+
+For a service newly enabled by this trial, use sudo systemctl disable --now sshd.service from a local console to undo service activation. Keep access available if SSH is your only route. Umbriel and Noctalia do not manage remote logins. Pacman and systemd handle this independently of the desktop preset.
+
+## Appearance authorization and recovery
+
+Noctalia 5.8 owns automatic sync. Umbriel only starts the session. Greeter 1.7.3 and Polkit 128 on UmbraLab passed checks for the active desktop, SSH and an unrelated program. The installer checks the packaged action ID, helper path and --sync argument before using the upstream command. It stops on an unknown prior state. Failed installation attempts remove only a newly requested grant. One-time mode preserves any pre-existing authorization.
+
+To return to prompted sync, run the following as the desktop user. This does not reset the last applied appearance.
+
+    sudo noctalia-greeter passwordless-sync disable "$(id -un)"
+    sudo noctalia-greeter passwordless-sync status "$(id -un)"
+
+To also stop future sync requests, turn off Auto-Sync Greeter in Noctalia's Lock Screen settings. Review [upstream authorization](https://docs.noctalia.dev/greeter/sync/) before deploying on a shared machine.
+
+## First-login checks
+
+Umbriel 1.1 session readiness can precede a successful Noctalia 5.8 wallpaper read. The UmbraLab journal showed an initial temporary read error on Virtual-1 followed by successful event-driven syncs. Retry only transient wallpaper queries up to three times. Writes and permanent errors still fail immediately. Check the login unit after reboot as a later path event can succeed independently.
+
+Arch lists python-gobject as optional for power-profiles-daemon. The selected power integration uses powerprofilesctl and therefore requires that binding. Verify with powerprofilesctl get without changing the selected profile.

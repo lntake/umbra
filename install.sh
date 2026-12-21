@@ -1,0 +1,326 @@
+#!/usr/bin/env bash
+# Fresh Arch installation only. Run as the intended desktop user.
+set -Eeuo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+stage=preflight
+target_changed=0
+backup=
+armed=0
+source ./greeter-auth.sh
+die() { printf 'Umbra: %s\n' "$*" >&2; exit 1; }
+finish() {
+    local rc=$?
+    (( rc )) || return 0
+    set +e
+    printf 'Stopped during %s. No reboot requested.\n' "$stage" >&2
+    undo_appearance_sync
+    if (( armed )); then
+        printf 'Undoing graphical login. Original config in %s\n' "$backup" >&2
+        sudo systemctl disable --now greetd.service
+        sudo cp -a -- "$backup/config.toml" /etc/greetd/config.toml
+        if (( target_changed )); then sudo systemctl set-default multi-user.target; fi
+        sudo systemctl start getty@tty1.service
+    fi
+}
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+[[ $EUID != 0 && -f /etc/arch-release && -f desktop.py ]] ||
+    die 'Run from a fresh Arch checkout as your regular user.'
+[[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || die 'Leave the desktop before installing.'
+[[ -t 0 ]] || die 'Run interactively from SSH or a text console.'
+for cmd in sudo pacman systemctl loginctl git; do command -v "$cmd" >/dev/null || die "Missing $cmd"; done
+changes=$(git status --porcelain)
+[[ -z $changes ]] || die 'Use a clean checkout before installation.'
+[[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" && ${XDG_DATA_HOME:-$HOME/.local/share} == "$HOME/.local/share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" ]] || die 'This trial uses standard XDG directories.'
+[[ ! -e /etc/greetd/config.toml && ! -L /etc/greetd/config.toml ]] ||
+    die 'Existing greetd configuration preserved. Use docs/portable-deployment.md.'
+[[ ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/config.toml ]] ||
+    die 'Existing desktop detected. Use docs/portable-deployment.md.'
+check_login() {
+    local dm
+    dm=$(systemctl show display-manager.service -p LoadState --value) || [[ $dm == not-found ]] || die "Cannot inspect display manager."
+    [[ $dm == not-found && ! -L /etc/systemd/system/display-manager.service ]] ||
+        die 'Existing login manager preserved. Use docs/portable-deployment.md.'
+    if systemctl is-active --quiet greetd.service || systemctl is-active --quiet display-manager.service; then die 'greetd is already running.'; fi
+}
+check_login
+console=$(tty)
+choose() {
+    local prompt=$1 default=$2 answer
+    shift 2
+    printf '%s\n' "$prompt" >&2
+    local i=1 item
+    for item in "$@"; do echo "  $i  $item" >&2; ((i+=1)); done
+    while true; do
+        read -rp "Choice [$default]: " answer || return 1
+        answer=${answer:-$default}
+        if [[ $answer =~ ^[1-9]$ ]] && ((answer <= $#)); then echo "$answer"; return; fi
+        echo 'Choose a listed number.' >&2
+    done
+}
+echo 'Umbra • Fresh Arch VM • Full system upgrade using pacman defaults'
+profile=$(choose 'Desktop' 2 'Minimal — base shell' 'Recommended — themed desktop and Orbit' 'Personal — themed desktop, Swedish defaults and OCR')
+profiles=(unused minimal recommended personal)
+profile=${profiles[profile]}
+keydefault=1
+if [[ $profile == personal ]]; then keydefault=2; fi
+k=$(choose 'Shortcuts and terminal' "$keydefault" 'Standard • Kitty' 'Personal • Alacritty')
+preset=standard
+if [[ $k == 2 ]]; then preset=personal; fi
+layout=us
+keyboard=$(choose 'Desktop keyboard layout' "$keydefault" 'US' 'Swedish')
+if [[ $keyboard == 2 ]]; then layout=se; fi
+b=$(choose 'Browser for both browser shortcuts' 1 Firefox Chromium 'None • omit shortcuts')
+browsers=(unused firefox chromium none)
+browser=${browsers[b]}
+orbit=no
+power=no
+ocr=no
+if [[ $profile != minimal ]]; then
+    w=$(choose 'Wallpaper • Orbit requires a single display' 1 'Animated 30 FPS with power-saver hook' 'Animated 30 FPS without power hook' 'Static Noctalia')
+    if [[ $w != 3 ]]; then orbit=yes; fi
+    if [[ $w == 1 ]]; then power=yes; fi
+fi
+if [[ $preset == personal ]]; then
+    use_ocr=$(choose 'Swedish and English screen OCR' 1 Install Skip)
+    if [[ $use_ocr == 1 ]]; then ocr=yes; fi
+fi
+choices="$profile:$layout:$browser:$orbit:$ocr"
+echo "Selected $profile / $preset / $layout / $browser / Orbit $orbit / power $power / OCR $ocr"
+mode=greeter
+if [[ $console =~ ^/dev/tty[0-9]+$ && -z ${SSH_CONNECTION:-} ]]; then
+    default=1
+    if [[ $console == /dev/tty1 ]]; then default=2; fi
+    echo '1  Noctalia Greeter now and at boot (run from tty2 or SSH)'
+    echo '2  Start the desktop now, keep text login at boot'
+    while true; do
+        read -rp "Startup [$default]: " answer
+        answer=${answer:-$default}
+        case $answer in
+            ''|1) break ;;
+            2) mode=direct; break ;;
+            *) echo 'Choose 1 or 2.' ;;
+        esac
+    done
+else
+    echo 'SSH detected. Checking whether the VM console is available for graphical login.'
+fi
+free_console() {
+    local sessions id seat busy action
+    while true; do
+        busy=no
+        sessions=$(loginctl list-sessions --no-legend --no-pager)
+        while read -r id _; do
+            [[ -n $id ]] || continue
+            seat=$(loginctl show-session "$id" -p TTY --value)
+            if [[ $seat == tty1 || $seat == /dev/tty1 ]]; then busy=yes; fi
+        done <<< "$sessions"
+        [[ $busy == yes ]] || return 0
+        echo 'A user is logged in on tty1. Save work and log out there. Leave the login prompt open.'
+        read -rp 'Press Enter here to check again or q to cancel: ' action
+        [[ $action != [qQ] ]] || die 'Cancelled by user.'
+    done
+}
+greeter_theme=no
+mapfile -t packages < docs/arch-packages.txt
+if [[ $preset == personal ]]; then packages+=(alacritty); fi
+if [[ $mode == greeter ]]; then
+    [[ $console != /dev/tty1 ]] || die 'Use SSH or tty2 for the greeter, or choose 2 here.'
+    free_console
+    target=$(systemctl get-default)
+    [[ $target == graphical.target || $target == multi-user.target ]] ||
+        die 'Custom boot target preserved. See docs/fresh-install.md.'
+    packages+=(greetd noctalia-greeter procps-ng)
+    echo 'Umbra applies the greeter theme after your first desktop sign-in.'
+    echo 'The wallpaper, palette and display layout will be visible on the system login screen.'
+    echo "Option 1 persistently authorizes $greeter_user to sync appearance without further prompts from an active local session."
+    echo 'Login still requires authentication. Option 2 requests one authenticated sync and grants no new permission.'
+    selection=$(choose 'Greeter appearance' 1 'Match desktop automatically (recommended)' 'Apply Umbra theme once')
+    greeter_theme=auto
+    if [[ $selection == 2 ]]; then greeter_theme=once; fi
+fi
+widgets=none
+if [[ $profile != minimal ]]; then
+    source ./community.sh
+    choose_widgets
+    if [[ ,$widgets, == *,send,* ]]; then
+        for path in "$HOME"/{.cargo,.local}/bin/localsend-controller "$HOME"/.local/state/noctalia "$HOME"/.local/share/noctalia; do
+            [[ ! -e $path && ! -L $path ]] || die "Existing LocalSend or Noctalia state preserved at $path"
+        done
+        if command -v localsend-controller >/dev/null; then die 'Existing controller preserved.'; fi
+    fi
+fi
+choices="$choices:$greeter_theme:$widgets"
+ssh_choice=1
+if systemctl is-active --quiet sshd.service && systemctl is-enabled --quiet sshd.service; then
+    echo 'OpenSSH is already running and enabled at boot. Keeping existing settings.'
+else
+    echo 'OpenSSH allows remote login from reachable networks under your existing SSH and firewall policy.'
+    ssh_choice=$(choose 'Remote access' 1 'Leave SSH unchanged' 'Install OpenSSH and enable remote login now and at boot')
+    if [[ $ssh_choice == 2 ]]; then
+        case ",$widgets," in *,ssh,*) ;; *) packages+=(openssh) ;; esac
+    fi
+fi
+if [[ $browser != none ]]; then packages+=("$browser"); fi
+if [[ $ocr == yes ]]; then packages+=(slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard); fi
+if [[ $power == yes ]]; then packages+=(power-profiles-daemon upower python-gobject); fi
+if [[ $orbit == yes ]]; then
+    packages+=(base-devel pkgconf wayland mesa libglvnd libpng quickshell python-pillow)
+    for path in "$HOME"/.local/bin/orbit-wallpaper-* "$HOME"/.config/systemd/user/{orbit-wallpaper*,umbra-orbit*} "$HOME"/.config/noctalia/9{7,8}-umbra* "$HOME/.local/libexec/umbra-orbit" "$HOME/.local/state/umbra-orbit" "$HOME/.config/orbit-wallpaper-engine" "$HOME/.local/share/orbit-wallpaper-engine" "$HOME/.cache/orbit-wallpaper-engine"; do
+        [[ ! -e $path && ! -L $path ]] || die "Existing Orbit files: $path"
+    done
+    stage='Orbit upstream verification'
+    src=$(mktemp -d)
+    GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch v0.2.0 https://github.com/CleanShirtUK/orbit-wallpaper-engine.git "$src"
+    [[ $(git -C "$src" rev-parse HEAD) == dfbf5e24a42b6bf2af586b8286e2648dbb2b7420 ]] || die 'Orbit release mismatch.'
+fi
+stage='package installation'
+sudo pacman -Syu --needed --noconfirm -- "${packages[@]}"
+if [[ $ssh_choice == 2 ]]; then
+    stage='OpenSSH setup'
+    sudo systemctl enable --now sshd.service
+    systemctl is-enabled --quiet sshd.service
+    systemctl is-active --quiet sshd.service
+    echo 'OpenSSH is running and enabled at boot.'
+fi
+stage='session checks'
+if [[ $power == yes ]]; then
+    python -IB -c 'from gi.repository import Gio, GLib'
+    powerprofilesctl --help >/dev/null
+fi
+for cmd in python umbriel start-umbriel noctalia luciole kitty wpctl xdg-settings; do
+    command -v "$cmd" >/dev/null || die "Missing $cmd after installation."
+done
+if [[ $mode == greeter ]]; then
+    check_login
+    [[ -x /usr/bin/noctalia-greeter-session ]] || die 'Missing Noctalia greeter launcher.'
+    id greeter >/dev/null
+    grep -Eiq '^Exec=.*umbriel' /usr/share/wayland-sessions/*.desktop ||
+        die 'Missing Umbriel login entry.'
+fi
+stage='desktop deployment'
+python -IB desktop.py validate --preset "$preset" --guided "$choices"
+if [[ $orbit == yes ]]; then
+    stage='Orbit standalone installation'
+    bash "$src/install.sh" --check --frontend standalone --no-steam-hooks --no-start
+    bash "$src/install.sh" --frontend standalone --no-steam-hooks --no-start
+    (
+        set -eu
+        o="$HOME/.config/orbit-wallpaper-engine"
+        u="$HOME/.config/systemd/user"
+        d="$u/orbit-wallpaper-engine.service.d"
+        lib="$HOME/.local/libexec/umbra-orbit"
+        test -x "$HOME/.local/bin/orbit-wallpaper-engine"
+        test -x "$HOME/.local/bin/orbit-wallpaper-settings"
+        test -x "$HOME/.local/bin/orbit-wallpaper-control"
+        cmp "$src/orbit-wallpaper-engine.service" "$u/orbit-wallpaper-engine.service"
+        cmp "$src/orbit-wallpaper-engine.conf" "$o/config"
+        test ! -L "$o/config"
+        test ! -e "$HOME/.local/state/umbra-orbit/static.json"
+        test ! -L "$HOME/.local/state/umbra-orbit/static.json"
+        for f in "$d" "$lib" "$u"/umbra-orbit* "$o/shaders/wave.frag" "$o/config.before-umbra"; do
+            if test -e "$f" || test -L "$f"; then echo "Review $f"; exit 1; fi
+        done
+        mkdir -p "$d" "$lib"
+        cp "$o/config" "$o/config.before-umbra"
+        cp "$HOME/.local/share/orbit-wallpaper-engine/wave.frag" "$o/shaders/wave.frag"
+        sed -i -e 's/^ORBIT_WALLPAPER_SHADER=.*/ORBIT_WALLPAPER_SHADER=wave.frag/' \
+               -e 's/^ORBIT_WALLPAPER_SKIP_INTRO=0$/ORBIT_WALLPAPER_SKIP_INTRO=1/' "$o/config"
+        printf '\nORBIT_WALLPAPER_TARGET_FPS=30\n' >> "$o/config"
+        ln -sT "$PWD/orbit/portable/95-umbra.conf" "$d/95-umbra.conf"
+        ln -sT "$PWD/orbit/portal.py" "$lib/portal.py"
+        for f in umbra-orbit-login.service umbra-orbit-sync.service umbra-orbit-sync.path; do
+            ln -sT "$PWD/orbit/$f" "$u/$f"
+        done
+        ln -sT "$PWD/orbit/98-umbra-surfaces.conf" "$d/98-umbra-surfaces.conf"
+        systemctl --user daemon-reload
+        systemd-analyze --user verify orbit-wallpaper-engine.service umbra-orbit-login.service umbra-orbit-sync.service umbra-orbit-sync.path
+    )
+fi
+stage='desktop deployment'
+python -IB desktop.py deploy --preset "$preset" --guided "$choices"
+if [[ $browser != none ]]; then
+    for kind in text/html x-scheme-handler/http x-scheme-handler/https; do
+        xdg-mime default "$browser.desktop" "$kind" || echo "Check browser association for $kind" >&2
+    done
+fi
+if [[ $power == yes ]]; then
+    ln -sT "$PWD/orbit/97-umbra-orbit-power.toml" "$HOME/.config/noctalia/97-umbra-orbit-power.toml"
+fi
+if [[ $orbit == yes ]]; then systemctl --user enable umbra-orbit-login.service; fi
+umbriel config validate
+if [[ ,$widgets, == *,send,* ]]; then
+    stage='LocalSend first login setup'
+    systemd-run --user --collect --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build
+fi
+if [[ $mode == direct ]]; then
+    stage='local startup'
+    echo 'Opening Umbriel. Super+Shift+K shows shortcuts. Run start-umbriel after future text logins.'
+    exec start-umbriel
+fi
+stage='greeter configuration'
+free_console
+check_login
+sudo -v
+backup=$(sudo mktemp -d /etc/greetd/umbra-backup.XXXXXXXX)
+sudo cp -a /etc/greetd/config.toml "$backup/config.toml"
+echo "Greeter backup: $backup"
+candidate=$(mktemp)
+python -IB - "$candidate" <<'PY'
+import tomllib,sys,subprocess
+from pathlib import Path
+src=Path('/etc/greetd/config.toml')
+if src.is_symlink(): sys.exit('Refusing linked configuration')
+cfg=tomllib.loads(subprocess.check_output(['sudo','cat',str(src)],text=True))
+if (set(cfg)!={'terminal','default_session'} or cfg['terminal']!={'vt':1}
+    or set(cfg['default_session'])!={'command','user'}
+    or cfg['default_session']['user']!='greeter'):
+    sys.exit('Unexpected greetd defaults. Original retained.')
+text='''[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/noctalia-greeter-session"
+user = "greeter"
+'''
+tomllib.loads(text)
+Path(sys.argv[1]).write_text(text)
+PY
+if [[ $mode == greeter ]]; then
+    if sudo test -d /var/lib/noctalia-greeter; then
+        sudo cp -a /var/lib/noctalia-greeter "$backup/"
+    fi
+    mkdir -p "$HOME/.local/state/umbra-orbit"
+    if [[ $orbit == no ]]; then
+        mkdir -p "$HOME/.local/libexec/umbra"
+        ln -sT "$PWD/orbit/portal.py" "$HOME/.local/libexec/umbra/greeter.py"
+    fi
+    ( set -C; echo "$greeter_theme" > "$HOME/.local/state/umbra-orbit/greeter-request" )
+fi
+if [[ $greeter_theme == auto ]]; then
+    stage='constrained greeter appearance authorization'
+    enable_appearance_sync || die 'Cannot verify or enable the packaged sync permission.'
+fi
+armed=1
+sudo install -m 0644 -o root -g root "$candidate" /etc/greetd/config.toml
+rm -f -- "$candidate"
+stage='graphical login'
+if [[ $target == multi-user.target ]]; then
+    target_changed=1
+    sudo systemctl set-default graphical.target
+fi
+sudo systemctl enable --now greetd.service
+for i in {1..15}; do
+    if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
+        sleep 3
+        if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
+            armed=0
+            echo 'Greeter process running. Open the machine console and sign in to Umbriel.'
+            echo 'Super+Enter opens a terminal. Super+Shift+K shows shortcuts.'
+            exit 0
+        fi
+    fi
+    sleep 1
+done
+sudo journalctl -b -u greetd.service -n 25 --no-pager || true
+die 'Could not confirm Noctalia Greeter startup.'
