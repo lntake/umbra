@@ -32,6 +32,10 @@ Umbra targets Arch Linux and Arch-based distributions. You bring a working syste
 
 The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity, SSH and LocalSend. The Orbit power and wallpaper integration has been tested on a single laptop display. Multi-monitor testing is still ahead.
 
+## Arrange your monitors
+
+If you enabled the optional Umbriel Settings plugin, open it from the Noctalia bar and choose **Outputs**. Drag displays to match your desk. Select a display to change its resolution or refresh rate. Choose **Try**, then **Keep** if the layout looks right. If the bar shortcut is missing, run `noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main`.
+
 ## Configuration
 
 Start with **Standard** for Kitty and the default browser. Choose **Personal** for Alacritty, a preference for Helium and resize shortcuts suited to a Swedish keyboard.
