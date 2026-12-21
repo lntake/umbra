@@ -8,3 +8,9 @@ files = ["bindings/standard.toml"]
 
 [include.optional]
 files = ["bindings/orbit.toml", "outputs.toml", "noctalia.toml"]
+
+[input.focus]
+follows_mouse = "sloppy"
+
+[input.cursor]
+follows_focus = true

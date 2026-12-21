@@ -127,3 +127,9 @@ intervening edits. For an entirely new installation move the new directory
 aside from another session before returning to defaults. Never overwrite
 an existing configuration on upgrade. Recheck upstream defaults and
 all four combinations when Umbriel or Noctalia changes.
+
+## Pointer focus
+
+Both portable presets use [Umbriel pointer and focus](https://docs.noctalia.dev/umbriel/pointer-and-focus/) settings. Moving onto a window gives it keyboard focus. Switching windows with a keyboard binding moves the pointer to the focused window. Opening a new window does not request a pointer warp. Noctalia 5.8 needs no hook. Existing customized configurations are preserved.
+
+Validate with `python -IB tests/test_keyboard_presets.py --native`. With two tiled terminals, move between them without clicking and check which receives typing. Then switch focus with the keyboard and check the pointer position. Set `input.focus.follows_mouse` to `"off"` and `input.cursor.follows_focus` to `false` to restore the previous defaults.
