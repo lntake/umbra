@@ -97,6 +97,8 @@ class Presets(unittest.TestCase):
                                              "optional": {"files": ["bindings/orbit.toml", "outputs.toml", "noctalia.toml"]}})
         self.assertEqual(default["general"]["autostart"], ["noctalia"])
         self.assertNotIn("keybinds", default)
+        self.assertEqual(default["input"]["focus"]["follows_mouse"], "sloppy")
+        self.assertIs(default["input"]["cursor"]["follows_focus"], True)
         for preset in ("standard", "personal"):
             for orbit in (False, True):
                 with self.subTest(preset=preset, orbit=orbit), tempfile.TemporaryDirectory() as tmp:
