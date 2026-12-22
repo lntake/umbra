@@ -12,7 +12,7 @@ browsers across this machine. Any process running as the installing UID can
 invoke the colour writer without a password. The sudoers entry is tied to
 that numeric UID. Remove it before transferring the account or reusing its UID.
 Never make a policy directory or JSON file user-writable. Do not combine this
-with another policy writer, an enterprise policy or an Omarchy theme hook.
+with another policy writer, an enterprise policy or an local browser theme hook.
 
 The installer runs its own admin phase with sudo. Review the trusted script
 before use. Keep the original version for removal. A local file scan cannot

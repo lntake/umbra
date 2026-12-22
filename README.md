@@ -66,3 +66,5 @@ cd umbra
 1. Follow the [Arch desktop guide](docs/arch-desktop.md) to install the packages and check the stock session.
 2. Pick a [keyboard preset](docs/keyboard-presets.md). Log out of the graphical session and follow the [deployment and rollback guide](docs/portable-deployment.md) from a local TTY.
 3. For animated wallpapers, complete the [optional Orbit setup](docs/orbit-fresh.md) after the desktop works.
+
+See [additional Wayland sessions](docs/session-integration.md) for the alongside trial and removal instructions.

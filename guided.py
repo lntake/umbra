@@ -83,7 +83,7 @@ def configure(stage, selected, preset, choices):
     if len(options)>2 or mode not in ('no','auto','once'):
         raise SystemExit('Invalid login preference')
     if (profile not in ('minimal','recommended','personal') or layout not in ('us','se')
-        or browser not in ('firefox','chromium','none') or orbit not in ('yes','no')
+        or browser not in ('firefox','chromium','none','helium') or orbit not in ('yes','no')
         or ocr not in ('yes','no')):
         raise SystemExit('Invalid fresh installation choices')
     main = stage/'umbriel/config.toml'

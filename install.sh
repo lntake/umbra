@@ -5,18 +5,18 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 # Keep the guided fresh path behind desktop detection, including from SSH.
 source ./desktop-route.sh
 case ${1:-install} in
-    --status|--uninstall|--purge)
-        exec python -IB ./session.py "${1#--}" ;;
+    --status|--uninstall|--verify|--orbit)
+        exec python -IB ./session.py "$@" ;;
     install|--plan) ;;
-    *) echo 'Usage: bash install.sh [--plan|--status|--uninstall|--purge]' >&2; exit 2 ;;
+    *) echo 'Usage: bash install.sh [--plan|--status ID|--uninstall ID|--verify ID]' >&2; exit 2 ;;
 esac
 route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
 echo "Umbra installation route: $route"
-if [[ ${1:-} == --plan ]]; then exit 0; fi
+if [[ $route == fresh && ${1:-} == --plan ]]; then exit 0; fi
 if [[ $route == alongside ]]; then
     echo 'Additional session only. Existing packages, services and login manager are retained.'
     command -v python >/dev/null || { echo 'Additional session requires an existing Python installation.' >&2; exit 1; }
-    exec python -IB ./session.py install
+    exec python -IB ./session.py "$@"
 fi
 [[ $route == fresh ]] || exit 1
 stage=preflight
@@ -87,8 +87,15 @@ if [[ $k == 2 ]]; then preset=personal; fi
 layout=us
 keyboard=$(choose 'Desktop keyboard layout' "$keydefault" 'US' 'Swedish')
 if [[ $keyboard == 2 ]]; then layout=se; fi
-b=$(choose 'Browser for both browser shortcuts' 1 Firefox Chromium 'None • omit shortcuts')
-browsers=(unused firefox chromium none)
+browserdefault=1
+if command -v helium >/dev/null && [[ -f /usr/share/applications/helium.desktop ]]; then
+    if [[ $profile == personal ]]; then browserdefault=4; fi
+    b=$(choose 'Browser for both browser shortcuts' "$browserdefault" Firefox Chromium 'None • omit shortcuts' 'Helium (installed)')
+else
+    if [[ $profile == personal ]]; then echo 'Helium unavailable. Defaulting to Firefox.'; fi
+    b=$(choose 'Browser for both browser shortcuts' 1 Firefox Chromium 'None • omit shortcuts')
+fi
+browsers=(unused firefox chromium none helium)
 browser=${browsers[b]}
 orbit=no
 power=no
@@ -178,7 +185,7 @@ else
         case ",$widgets," in *,ssh,*) ;; *) packages+=(openssh) ;; esac
     fi
 fi
-if [[ $browser != none ]]; then packages+=("$browser"); fi
+if [[ $browser != none && $browser != helium ]]; then packages+=("$browser"); fi
 if [[ $ocr == yes ]]; then packages+=(slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard); fi
 if [[ $power == yes ]]; then packages+=(power-profiles-daemon upower python-gobject); fi
 if [[ $orbit == yes ]]; then
