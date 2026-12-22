@@ -1,0 +1,81 @@
+"""Offline session routing and dependency checks. No system changes."""
+import os,runpy,subprocess,tempfile,unittest
+from pathlib import Path
+here=Path(__file__).resolve().parent
+check=runpy.run_path(str(here/'session_graph.py'))['check_graph']
+def node(n,**kw):
+    return dict(Id=n,Names=n,ActiveState='inactive',LoadState='loaded',Requires='',Wants='',BindsTo='',Upholds='',ConsistsOf='') | kw
+
+class Routing(unittest.TestCase):
+    def test_graph(self):
+        for rel in ('ConsistsOf','PartOf','After','Before','Requisite','Requires','Wants','BindsTo','Upholds'):
+            def unit(n):
+                if n=='umbriel.service':
+                    return node(n,Wants='umbriel-session.target')
+                return node(n,**{'Wants':'umbriel.service',rel:'umbra-orbit.service orbit-wallpaper-engine.service'})
+            if rel in ('Requires','Wants','BindsTo','Upholds'):
+                with self.assertRaisesRegex(RuntimeError,'startup dependency'):check(unit)
+            else:check(unit)
+
+    def test_escapes(self):
+        raw=r'app-xapp\x2dsn\x2dwatcher@autostart.service'
+        for value in (raw, '"'+raw.replace(chr(92),chr(92)*2)+'"', '"'+raw+'"'):
+            seen=[]
+            def query(n):
+                seen.append(n)
+                return node(n,Wants=value+' plain.target' if len(seen)==1 else 'umbriel.service')
+            check(query)
+            self.assertEqual(seen,['umbriel.service',raw,'plain.target'])
+
+    def test_fail_closed(self):
+        for changes in (dict(LoadState='not-found',ActiveState='active'),dict(LoadState='masked'),dict(Id=''),
+                        dict(Names=''),dict(Wants='"oops.service'),dict(Wants='invalid'),
+                        dict(Names='child.service noctalia.service'),
+                        dict(Id='umbra-orbit.service',Names='child.service umbra-orbit.service')):
+            with self.assertRaises(RuntimeError):
+                check(lambda n:node(n,Wants='child.service') if n=='umbriel.service' else node(n,**changes))
+        with self.assertRaises(RuntimeError):check(lambda n: {} )
+        with self.assertRaises(RuntimeError):check(lambda n: 1/0)
+    def test_optional(self):
+        def query(n):
+            if n=='umbriel.service':
+                return node(n,Wants='session.slice graphical-session.target')
+            if n=='session.slice':
+                return node(n,Wants='systemd-oomd.service')
+            if n=='graphical-session.target':
+                return node(n,Wants='arch-update-tray.service')
+            return node(n,LoadState='not-found')
+        check(query)
+
+    def test_missing(self):
+        missing={'LoadState':'not-found'}
+        with self.assertRaises(RuntimeError):check(lambda n:node(n,**missing))
+        for rel in ('Requires','BindsTo','Upholds'):
+            def query(n):
+                if n=='umbriel.service':return node(n,Wants='gone.service late.target')
+                if n=='late.target':return node(n,**{rel:'gone.service'})
+                return node(n,**missing)
+            with self.assertRaises(RuntimeError):check(query)
+        for changes in (dict(Names='gone.service noctalia.service'),dict(Wants='umbra-orbit.service')):
+            with self.assertRaises(RuntimeError):
+                check(lambda n:node(n,Wants='gone.service') if n=='umbriel.service' else node(n,**missing,**changes))
+
+    def test_route(self):
+        with tempfile.TemporaryDirectory() as root:
+            code=(here/'desktop-route.sh').read_text()
+            for s in ('/usr/','/etc/'):code=code.replace(s,root+s)
+            code+='\npacman() { echo "$PKG"; }\nsystemctl() { echo "$DM"; }\ndesktop_route\n'
+            def route(expected,**env):
+                e={'HOME':root,'PATH':'/usr/bin:/bin','DM':'not-found',**env}
+                self.assertEqual(subprocess.check_output(['bash','-c',code],text=True,env=e).strip(),expected)
+            route('fresh')
+            route('alongside',DM='loaded')
+            route('alongside',WAYLAND_DISPLAY='wayland-0')
+            route('alongside',PKG='plasma-workspace')
+            for f in ('usr/share/xsessions/a.desktop','usr/share/wayland-sessions/a.desktop','.config/umbriel/config.toml'):
+                path=Path(root)/f
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.touch()
+                route('alongside')
+                path.unlink()
+if __name__=='__main__':unittest.main()
