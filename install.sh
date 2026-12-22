@@ -1,7 +1,24 @@
 #!/usr/bin/env bash
-# Fresh Arch installation only. Run as the intended desktop user.
+# Arch Linux guided setup and additional-session trial.
 set -Eeuo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+# Keep the guided fresh path behind desktop detection, including from SSH.
+source ./desktop-route.sh
+case ${1:-install} in
+    --status|--uninstall|--purge)
+        exec python -IB ./session.py "${1#--}" ;;
+    install|--plan) ;;
+    *) echo 'Usage: bash install.sh [--plan|--status|--uninstall|--purge]' >&2; exit 2 ;;
+esac
+route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
+echo "Umbra installation route: $route"
+if [[ ${1:-} == --plan ]]; then exit 0; fi
+if [[ $route == alongside ]]; then
+    echo 'Additional session only. Existing packages, services and login manager are retained.'
+    command -v python >/dev/null || { echo 'Additional session requires an existing Python installation.' >&2; exit 1; }
+    exec python -IB ./session.py install
+fi
+[[ $route == fresh ]] || exit 1
 stage=preflight
 target_changed=0
 backup=

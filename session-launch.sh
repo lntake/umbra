@@ -1,0 +1,46 @@
+#!/usr/bin/bash
+# Umbra additional isolated session v1
+set -eu
+[[ $UID == @UID@ && $HOME == @HOME@ && $XDG_RUNTIME_DIR == /run/user/$UID ]] || exit 1
+cfg=@HOME@/.local/share/umbra-session/config/umbriel/config.toml
+rt=$XDG_RUNTIME_DIR
+lock=$rt/umbra-session.lock
+drop=$rt/systemd/user/umbriel.service.d/98-umbra-session.conf
+ctl() { /usr/bin/systemctl --user "$@"; }
+[[ $(/usr/bin/sha256sum /usr/bin/start-umbriel) == 0283fe389e0c7f97* ]] || exit 1
+exec 9>>"$lock"
+/usr/bin/flock -n 9 || exit 1
+[[ $(ctl show umbriel.service -p ActiveState --value) =~ ^(inactive|failed)$ ]] || exit 1
+[[ ! -e $drop && ! -L $drop ]] || exit 1
+[[ $(ctl show umbriel.service -p DropInPaths --value) == '' ]] || exit 1
+/usr/bin/python -IS "$HOME/.local/share/umbra-session/session_graph.py"
+for unit in umbra-orbit.service umbra-orbit-login.service umbra-orbit-sync.path orbit-wallpaper-engine.service; do
+    if ctl is-active --quiet "$unit"; then exit 1; fi
+done
+/usr/bin/umbriel config validate -c "$cfg" || exit 1
+oldmask=$(umask)
+umask 077
+mkdir -p "$(dirname "$drop")"
+tmp=$(mktemp "$rt/umbra-unit.XXXXXXXX")
+cleanup() {
+    if [[ "$tmp" -ef "$drop" && ! -L $drop ]]; then
+        rm -- "$drop"
+        ctl daemon-reload
+    fi
+    rm -f -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP TERM INT
+cat > "$tmp" <<UNIT
+[Service]
+ExecStart=
+ExecStart=/usr/bin/bash -c 'if /usr/bin/flock -n $lock /usr/bin/true; then exec /usr/bin/umbriel; else exec /usr/bin/umbriel -c $cfg; fi'
+UNIT
+ln -T "$tmp" "$drop"
+ctl daemon-reload
+[[ $(ctl show umbriel.service -p ExecStart --value) == *"$cfg"* ]] || exit 1
+umask "$oldmask"
+/usr/bin/start-umbriel 9>&- &
+child=$!
+trap 'kill -TERM "$child" 2>/dev/null || true; wait "$child" || true; exit 1' HUP TERM INT
+wait "$child"
