@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Restore upstream Orbit settings for private sessions, group tray icons and support the native Umbriel Settings widget.
+- Consolidate private colour templates, dock and wheel preferences, optional existing browser policy sync, LocalSend Plus and session Orbit controls.
+- Add a numbered alongside session trial with private Noctalia settings and optional row-based Orbit animation. See docs/session-integration.md.
 - Offer searchable shortcuts, Umbriel Settings, SSH Launcher and optional LocalSend Plus with a hidden receiver. Reorder the bar, compact To Do and add native audio and Bluetooth widgets.
 - Add a compact bar with date and time and individual opt-in choices for Cat, To Do and Sticky Notes.
 - Use the packaged appearance-only authorization for automatic greeter matching. One-time matching grants no new permission.

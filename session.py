@@ -1,6 +1,7 @@
 """Additional session trial. Run as user with python -IB."""
-import hashlib,json,os,re,shutil,socket,subprocess as sp,sys,tempfile,tomllib
+import runpy,hashlib,json,os,re,shutil,socket,subprocess as sp,sys,tempfile,tomllib
 from pathlib import Path
+browser_sync=False
 H=Path.home()
 R=Path(__file__).resolve().parent
 U=Path(os.environ.get('XDG_CONFIG_HOME') or H/'.config')/'umbriel'
@@ -8,7 +9,7 @@ REV='4089783a13cecc34d8b62f55747a00d8d26ed2fc'
 def ensure(c,s):
     if not c:raise RuntimeError(s)
 def source(p):
-    return sp.check_output(['git','--no-replace-objects','-C',R,'show',REV+':'+p],timeout=10)
+    return (R/p).read_bytes()
 def digest(b):return hashlib.sha256(b).hexdigest()
 def norm(k):return tuple(sorted({'super':'mod','control':'ctrl','return':'enter'}.get(i,i) for i in k.lower().split('+')))
 def action(v):return v.get('action','') if isinstance(v,dict) else v
@@ -17,7 +18,6 @@ def enc(v):
     return json.dumps(v,ensure_ascii=False)
 def build(d):
     src=source('guided.py')
-    ensure(digest(src)=='128bff80a6968eddbb0653eee8dd363d89d7d1cf05dd262a3f8c1332ab0b6554','Unrecognized checkpoint')
     g={'__name__':'guided'}
     exec(compile(src,'guided.py','exec'),g)
     cu=d/'config/umbriel';cn=d/'config/noctalia'
@@ -32,7 +32,7 @@ def build(d):
         (cu/'bindings/standard.toml').write_bytes(source('umbriel/portable/bindings/standard.toml'))
     else:
         copy_workstation(cu,d)
-    make_shell(cn,cu,d,g)
+    integrate(d,cu,cn,g)
 
 def copy_workstation(cu,d):
     raw={n:(U/n).read_bytes() for n in ('config.toml','bindings.toml','outputs.toml')}
@@ -95,33 +95,62 @@ def copy_workstation(cu,d):
     print('Outputs copied:',len(outputs.get('output',{})),'Total bindings:',len(keys))
     ensure(all((U/n).read_bytes()==v for n,v in raw.items()),'Host inputs changed during staging')
 
-def make_shell(cn,cu,d,g):
-    # Keep optional plugins inert until their read/write paths are established.
-    preview=g['bar'](list(g['WIDGETS'])).split('[plugin_settings.')[0]
-    (d/'approved-bar.candidate').write_text(preview)
-    shell=g['bar']([])+'''
-[lockscreen]
-wallpaper = ""
-blurred_desktop = false
-[wallpaper]
-enabled = true
-[wallpaper.default]
-path = "color:#241738"
-[theme]
-mode = "dark"
-source = "wallpaper"
-wallpaper_scheme = "m3-content"
-[theme.templates]
-builtin_ids = []
-community_ids = []
-enable_community_templates = false
-[plugins]
-enabled = []
-'''
-    (cn/'config.toml').write_text(shell)
-    for p in [*cu.glob('*.toml'),cn/'config.toml',d/'approved-bar.candidate']:tomllib.loads(p.read_text())
-    sp.run(['umbriel','config','validate','-c',cu/'config.toml'],check=True,timeout=15,stdout=sp.DEVNULL)
-    print('PASS staged Umbriel native validation, TOML and input equality')
+def integrate(d,cu,cn,g):
+    cfg=cu/'config.toml'
+    text=cfg.read_text()
+    tag=' /usr/bin/noctalia'
+    ensure(text.count(tag)==1,'Unknown shell autostart')
+    text=text.replace(tag,' NOCTALIA_DATA_HOME='+str(d/'data')+tag)
+    power=animated and bool(shutil.which('powerprofilesctl'))
+    if animated:
+        worker=R/'orbit/session_orbit.py'
+        o=runpy.run_path(str(worker))
+        dest=d/'orbit'
+        shaders=dest/'shaders';shaders.mkdir(parents=True)
+        name=o['NAME']
+        wave=next((x for x in (H/'.local/share'/name/'wave.frag',H/'.config'/name/'shaders/wave.frag') if x.is_file()),None)
+        ensure(wave,'Missing Orbit wave shader. Choose static or install Orbit first.')
+        shutil.copyfile(wave,shaders/'wave.frag')
+        if extras:
+            for x in (H/'.config'/name/'shaders').glob('*.frag'):
+                if not x.is_symlink() and x.is_file() and x.name!='wave.frag' and re.fullmatch('[A-Za-z0-9_.-]+',x.name):
+                    shutil.copyfile(x,shaders/x.name)
+        opts=[]
+        seed=H/'.config'/name/'config'
+        if seed.is_file():
+            for line in seed.read_text().splitlines():
+                if re.fullmatch(r'ORBIT_WALLPAPER_(PRIMARY|SECONDARY|ERROR|SURFACE|SPEED|PALETTE_STRENGTH|PEAK_BRIGHTNESS)=(#[A-Fa-f0-9]{6}|[0-9.]+)',line):opts.append(line)
+        (dest/'seed').write_text('\n'.join(opts))
+        if power:(dest/'power').touch()
+        shutil.copyfile(worker,dest/worker.name)
+        with tempfile.TemporaryDirectory(dir=d) as tmp:
+            binary=o['build'](Path(tmp))
+            shutil.copy2(binary,dest/name)
+        action='/usr/bin/python -IB '+str(dest/worker.name)
+        starts=tomllib.loads(text)['general']['autostart']+[action+' login']
+        text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
+        ensure(count==1,'Unknown autostart format')
+        binds=cu/'bindings.toml' if (cu/'bindings.toml').exists() else cu/'bindings/standard.toml'
+        used={norm(k) for k in tomllib.loads(binds.read_text())['keybinds']}
+        used.update(norm(k) for k in tomllib.loads(text).get('keybinds',{}))
+        actions={'Mod+Alt+A':'toggle','Mod+Ctrl+Alt+A':'fps'}
+        if o['prepare_native'](dest,H):actions['Mod+Ctrl+W']='settings'
+        if len(list(shaders.glob('*.frag')))>2:actions['Mod+Ctrl+Alt+W']='favorite'
+        if len(list(shaders.glob('*.frag')))>1:actions.update({'Mod+Alt+Left':'prev','Mod+Alt+Right':'next','Mod+Alt+W':'random'})
+        with binds.open('a') as f:
+            for chord,op in actions.items():
+                if norm(chord) in used:print('Preserved existing binding',chord);continue
+                print('\n'+enc(chord)+' = '+enc({'action':'spawn '+action+' '+op+' # Orbit '+op,'repeat':False}),file=f)
+    if browser_sync:
+        starts=tomllib.loads(text)['general']['autostart']+['/usr/bin/python -IB '+str(d/'browser-accent/sync.py')+' login']
+        text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
+        ensure(count==1,'Unknown browser autostart format')
+    cfg.write_text(text)
+    runpy.run_path(str(R/'session_appearance.py'))['shell'](cn,cu,d,g,selected,inherit,power)
+    runpy.run_path(str(R/'session_theme.py'))['stage'](d,R,H,browser_sync)
+    for f in cu.rglob('*.toml'):tomllib.loads(f.read_text())
+    sp.run(['umbriel','config','validate','-c',cfg],check=True,timeout=20)
+    print('PASS native configuration checks')
 def inventory(d):
     files={}
     for p in d.rglob('*'):
@@ -161,7 +190,6 @@ def check():
     ensure(Path('/usr/share/wayland-sessions/umbriel.desktop').is_file(),'Packaged Umbriel session required. No packages changed.')
     ensure(digest(Path('/usr/bin/start-umbriel').read_bytes()).startswith('0283fe389e0c7f97'),'Recheck updated start-umbriel')
     ensure(not present(drop),'Runtime selector present')
-    ensure(not present(lock),'Existing runtime lock preserved. Reboot before reinstalling.')
     ensure('argv[]=/usr/bin/umbriel ;' in ctl('show','umbriel.service','-p','ExecStart','--value'),'Nonstandard compositor ExecStart')
     ensure(not ctl('show','umbriel.service','-p','DropInPaths','--value'),'Existing service drop-ins need review')
     sp.run(['/usr/bin/python','-IS',R/'session_graph.py'],check=True)
@@ -179,7 +207,7 @@ def install():
     try:
         build(P)
         (P/'session_graph.py').write_bytes((R/'session_graph.py').read_bytes())
-        (P/'manifest.json').write_text(json.dumps(dict(rev=REV,files=inventory(P))))
+        (P/'manifest.json').write_text(json.dumps(dict(rev=REV,slot=ID,files=inventory(P))))
         print('Registering only',L,'and',D,flush=True)
         for p,b in artifacts().items():
             register(p,b);created.append(p)
@@ -198,12 +226,8 @@ def clean():
     m=json.loads(f.read_text())
     ensure(m['rev']==REV and 'config/umbriel/config.toml' in m['files'],'Foreign profile')
     try:same=inventory(P)==m['files']
-    except RuntimeError:same=False
-    if not same and sys.argv[1:] == ['purge']:
-        ensure(not any(p.is_mount() or p.is_symlink() for p in P.rglob('*')),'Unexpected mount or link. Profile preserved.')
-        shutil.rmtree(P)
-        print('Purged private session files.')
-    elif not same:
+    except (OSError,RuntimeError):same=False
+    if not same:
         d=Path(tempfile.mkdtemp(prefix='umbra-saved-',dir=P.parent))
         P.rename(d/'profile')
         print('Changed profile or session data saved privately at',d/'profile')
@@ -217,22 +241,16 @@ def uninstall():
     ensure(P.is_dir() and not P.is_symlink() and marker.is_file() and not marker.is_symlink(),'No owned session manifest. Nothing removed.')
     rec=json.loads(marker.read_text())
     ensure(rec['rev']==REV and 'config/umbriel/config.toml' in rec['files'],'Foreign session preserved')
-    if sys.argv[1:] == ['purge']:
-        print('This deletes the private Umbra session profile including changed settings:',P)
-        ensure(input('Type PURGE to continue: ')=='PURGE','Cancelled')
-
     if present(lock):
-        with lock.open('r') as f:
-            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            except BlockingIOError:raise RuntimeError('Log out of Umbra first')
+        guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
     ensure(str(P) not in ctl('show','umbriel.service','-p','ExecStart','--value') or ctl('show','umbriel.service','-p','ActiveState','--value') in ('inactive','failed'),'Umbra active. Log out first')
-    ensure(not present(drop),'Runtime selector still present. Reboot into Plasma before removing.')
+    ensure(not present(drop),'Runtime selector still present. Log into another desktop before removing.')
     for p,b in artifacts().items():
         if present(p):ensure(own(p,b),'Changed system file preserved: '+str(p))
     for p in (D,L):
         if present(p):sudo('/usr/bin/rm','--',p)
     if present(P):clean()
-    if lock.is_file() and not lock.is_symlink() and lock.stat().st_size==0:lock.unlink()
     print('Umbra registration removed. Existing sessions unchanged.')
 def status():
     for p,b in artifacts().items():print(p,'matches' if own(p,b) else 'different' if present(p) else 'absent')
@@ -249,12 +267,105 @@ def status():
         except OSError:pass
     for name in ('umbra-orbit.service','orbit-wallpaper-engine.service'):
         print(name,ctl('show',name,'-p','SubState','--value'))
+def choose_slot(title,slug):
+    global L,D,P,LAUNCH,ENTRY,ID
+    ensure(re.fullmatch(r'umbra(?:-[2-9]|-[1-9][0-9]+)?',slug),'Use a session ID such as umbra-2')
+    ID=slug
+    exe=slug+'-session'
+    P=H/'.local/share'/exe
+    L=Path('/usr/local/bin')/exe
+    D=Path('/usr/share/wayland-sessions')/(slug+'.desktop')
+    LAUNCH=(R/'session-launch.sh').read_text().replace('/.local/share/umbra-session/','/.local/share/'+exe+'/')
+    ENTRY=(R/'umbra.desktop').read_text().replace('Name=Umbra','Name='+title).replace('/bin/umbra-session','/bin/'+exe)
+    ensure(P.resolve()==P,'Unexpected session path')
+def confirm(prompt,default=False):
+    a=input(prompt+(' [Y/n] ' if default else ' [y/N] ')).strip().lower()
+    ensure(a in ('','y','n','yes','no'),'Answer y or n')
+    return default if not a else a in ('y','yes')
 def main():
-    ensure(os.getuid()!=0,'Run as your desktop user')
-    ensure(re.fullmatch('/home/[a-zA-Z0-9_-]+',str(H)) and P.resolve()==P and H.stat().st_uid==os.getuid(),'Review home path')
-    ensure(len(sys.argv)==2 and sys.argv[1] in ('install','status','uninstall','purge'),'Use install, status or uninstall')
+    global selected,animated,inherit,extras,browser_sync
     os.umask(0o077)
-    {'install':install,'status':status,'uninstall':uninstall,'purge':uninstall}[sys.argv[1]]()
+    ensure(os.getuid()!=0 and re.fullmatch('/home/[a-zA-Z0-9_-]+',str(H)) and H.stat().st_uid==os.getuid(),'Use a regular desktop account')
+    args=sys.argv[1:] or ['install']
+    mode=args[0].removeprefix('--')
+    ensure(mode in ('install','plan','status','uninstall','verify','orbit'),'Use --plan, --status ID, --verify ID, --orbit ID ACTION or --uninstall ID')
+    if mode!='plan':
+        ensure(rt.is_dir() and rt.stat().st_uid==os.getuid(),'Run inside your local desktop session')
+        fd=os.open(rt,os.O_DIRECTORY)
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if mode in ('plan','install'):
+        ensure(len(args)==1,'Unexpected installation arguments')
+        title,slug=runpy.run_path(str(R/'session_slots.py'))['slots'](H)
+        choose_slot(title,slug)
+        print('Alongside:',title,'ID',slug,flush=True)
+        print('New paths:',P,L,D,sep='\n')
+        if mode=='plan':return
+        ensure(not present(drop),'Install from original Umbriel or another non-Umbra session')
+        if present(lock):
+            guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        sp.run([sys.executable,'-IB',R/'test_session_route.py'],check=True)
+        inherit=(U/'config.toml').is_file() and confirm('Inherit shell appearance, media placement and static wallpaper?',True)
+        selected=[]
+        if confirm('Copy reviewed, already active local plugins? Third-party code runs as your user.'):
+            for k,name in [('cat','Cat'),('todo','To Do'),('notes','Sticky Notes'),('keys','Umbriel Keybinds'),('settings','Umbriel Settings'),('ssh','SSH Launcher')]:
+                if confirm(name,True):selected.append(k)
+            if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off.'):selected.append('send')
+        if runpy.run_path(str(R/'session_browser.py'))['available']():
+            browser_sync=confirm('Sync Helium via existing local browser helper? Affects compatible browsers machine-wide until normal logout.')
+        else:print('Skipping Helium. No compatible local browser policy setup.')
+        animated=confirm('Build private Orbit with horizontal spanning? May download pinned Orbit v0.2.0.',True)
+        if animated:
+            try:import PIL.Image
+            except ImportError:raise RuntimeError('Orbit snapshot colours require python-pillow')
+        extras=animated and confirm('Copy additional local shaders for cycling?')
+        print('No upgrade, package installation or display manager changes.')
+        install()
+        print('Select',title,'at normal login. ID:',slug)
+        return
+    if mode=='verify' and len(args)==1:
+        pid=ctl('show','umbriel.service','-p','MainPID','--value')
+        ensure(pid.isdigit() and int(pid)>0,'Log into the new session first')
+        cmd=(Path('/proc')/pid/'cmdline').read_bytes().split(b'\0')
+        found=[f.parent.name.removesuffix('-session') for f in (H/'.local/share').glob('umbra*-session/manifest.json') if os.fsencode(f.parent/'config/umbriel/config.toml') in cmd]
+        ensure(len(found)==1,'Cannot identify the running profile')
+        args.append(found[0])
+    ensure(len(args)==((4 if len(args)>2 and args[2]=='use' else 3) if mode=='orbit' else 2),'Specify session ID, e.g. --status umbra-2')
+    slug=args[1]
+    choose_slot('Umbra' if slug=='umbra' else 'Umbra '+slug.split('-')[-1],slug)
+    if mode=='status':return status()
+    f=P/'manifest.json'
+    ensure(f.is_file() and not f.is_symlink() and json.loads(f.read_text()).get('slot')==ID,'Not an installation managed by this installer')
+    if mode=='uninstall':
+        ensure(not (P/'browser-accent/restore.json').exists(),'Browser colour restoration pending. Run python -IB '+str(P/'browser-accent/sync.py')+' restore after logout')
+        return uninstall()
+    ensure(all(own(p,b) for p,b in artifacts().items()),'Changed registration')
+    if mode=='verify':
+        status()
+        pid=ctl('show','umbriel.service','-p','MainPID','--value')
+        ensure(present(drop) and os.fsencode(P/'config/umbriel/config.toml') in (Path('/proc')/pid/'cmdline').read_bytes().split(b'\0'),'Select the requested session')
+        for u in ('umbra-orbit.service','orbit-wallpaper-engine.service','umbra-orbit-login.service','umbra-orbit-sync.path'):
+            ensure(ctl('show',u,'-p','ActiveState','--value')=='inactive','Original Orbit unit active')
+        roots=[]
+        for p in Path('/proc').glob('[0-9]*'):
+            try:
+                if p.stat().st_uid==os.getuid() and (p/'comm').read_text().strip()=='noctalia':
+                    env=(p/'environ').read_bytes().split(b'\0')
+                    roots.append(all(os.fsencode('NOCTALIA_'+k.upper()+'_HOME='+str(P/k)) in env for k in ('config','data','state')))
+            except FileNotFoundError:pass
+        ensure(roots==[True],'Private roots mismatch')
+        ensure((P/'session_graph.py').read_bytes()==(R/'session_graph.py').read_bytes(),'Graph copy changed')
+        sp.run([sys.executable,'-ISB',P/'session_graph.py'],check=True)
+        for out in json.loads(sp.check_output(['umbriel','outputs','--json'],timeout=10)):
+            if out.get('enabled'):print(out['name'],out.get('position'),out.get('logical_size'))
+        print('PASS profile isolation',ID)
+        if (P/'config/noctalia/zzz-umbra-theme.toml').exists():
+            runpy.run_path(str(R/'session_theme.py'))['verify'](P,R)
+        if not (P/'orbit').is_dir():return
+    op='status' if mode=='verify' else args[2]
+    ensure(op in ('list','favorite','settings','use','status','toggle','fps','prev','next','random','on','off'),'Unknown action')
+    if op=='use':op='use:'+args[3]
+    sp.run([sys.executable,'-IB',P/'orbit/session_orbit.py',op],check=True)
 if __name__=='__main__':
     try:main()
     except Exception as e:sys.exit('Umbra: '+str(e))

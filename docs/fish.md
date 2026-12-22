@@ -23,5 +23,5 @@ Clone to `~/Projects/umbra`. You can install these fish functions before deployi
 
 - The desktop outputs and XWayland primary in umbriel/outputs.toml belong to a three-display workstation. Inspect the laptop with `umbriel outputs` from stock Umbriel.
 - Portal reads DP-3.png. Change that to the laptop panel snapshot before activating the watcher. Check for absolute user paths in generated Noctalia and systemd files.
-- Helium uses an existing policy helper and refresh hook from the Omarchy integration. Orbit requires separate installation. Check these dependencies before retiring Omarchy.
+- Helium uses an existing policy helper and refresh hook from the local browser integration. Orbit requires separate installation. Check these dependencies before retiring local browser.
 - Keep generated state, authentication tokens, backup directories and user credentials outside Git. Existing Git history may include paths specific to the workstation.

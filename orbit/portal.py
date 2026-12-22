@@ -8,8 +8,19 @@ cfg=Path(os.getenv('XDG_CONFIG_HOME') or home/'.config')
 image=home/'.cache/orbit-wallpaper-engine/DP-3.png'
 ctl=home/'.local/bin/orbit-wallpaper-control'
 unit='orbit-wallpaper-engine.service'
-wrapper=Path('/usr/bin/omarchy-theme-set-browser-policy')
-hook=home/'Projects/omarchy-cachyos/config/omarchy/hooks/theme-set.d/helium-browser'
+def browser_paths(home):
+    # Reuse the installed colour writer and its matching local refresh hook.
+    missing=Path('/nonexistent/disabled-browser-hook')
+    suffix='-theme-set-browser-policy'
+    writers=[x for x in Path('/usr/bin').glob('*'+suffix) if x.is_file() and x.stat().st_uid==0 and not x.stat().st_mode&0o022]
+    if len(writers)!=1:return missing,missing
+    writer=writers[0]
+    prefix=writer.name[:-len(suffix)]
+    if not re.fullmatch('[a-zA-Z0-9_-]+',prefix):return missing,missing
+    script=home/'Projects'/(prefix+'-cachyos')/'config'/prefix/'hooks/theme-set.d/helium-browser'
+    return writer,script
+wrapper,hook=browser_paths(home)
+
 policy=Path('/etc/chromium/policies/managed/color.json')
 color=cfg/'noctalia/umbra-accent.hex'
 state=home/'.local/state/umbra-orbit'
@@ -712,7 +723,7 @@ def watch():
             time.sleep(1)
 def stage():
     require(base==home/'Projects/umbra/orbit','Install as ~/Projects/umbra/orbit/portal.py')
-    require(wrapper.is_file() and hook.is_file(),'Check existing Omarchy wrapper and helium-browser hook before setup')
+    require(wrapper.is_file() and hook.is_file(),'Check existing local browser wrapper and helium-browser hook before setup')
     print('Current browser colour:',existing())
     a=repo/'umbriel/config.toml'
     b=repo/'umbriel/bindings.toml'
