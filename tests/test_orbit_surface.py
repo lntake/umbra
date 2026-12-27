@@ -1,0 +1,136 @@
+"""Simulated native layer policy. Also run the existing animation suite."""
+import runpy
+import os
+from unittest.mock import patch
+import unittest
+from pathlib import Path
+
+def animation_fixture():
+    return runpy.run_path(str(Path(__file__).with_name('test_orbit_animation.py')))['Animation']
+
+
+class Native(unittest.TestCase):
+    def setUp(self):
+        fixture = animation_fixture()('test_roundtrip')
+        with patch.dict(os.environ, XDG_CONFIG_HOME=''):
+            fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        self.fixture = fixture
+        self.g = fixture.g
+        self.file = self.g['surface_file']
+        self.file.parent.mkdir(parents=True)
+        hook = self.g['surface_hook']
+        hook.parent.mkdir(parents=True)
+        hook.symlink_to(self.g['base'] / hook.name)
+        self.names = ['DP-7']
+        self.visible = True
+        self.g.update(run=self.command, portable_outputs=lambda: self.names)
+
+    def command(self, *args):
+        if args == ('umbriel', 'layers'):
+            rows = []
+            if self.fixture.active and self.visible:
+                rows.append('background orbit-wallpaper-engine DP-7 yes')
+            if self.fixture.layer and not self.file.exists():
+                rows.append('background noctalia-wallpaper DP-7 yes')
+            return '\n'.join(rows)
+        if args[2] == 'config-reload':
+            return 'ok'
+        if args[-1] == 'wallpaper.monitor.DP-7.enabled':
+            return 'false' if self.file.exists() else 'true'
+        return self.fixture.run_command(*args)
+
+    def test_roundtrip(self):
+        self.g['take_surface']()
+        self.assertTrue(self.fixture.layer)
+        self.assertFalse(self.g['layer']())
+        self.g['animation']('off')
+        self.assertFalse(self.file.exists())
+        self.g['animation']('on')
+        self.assertTrue(self.fixture.layer)
+        self.assertEqual(self.g['owned_surface'](), 'DP-7')
+
+    def test_manual_record_survives_profile_changes(self):
+        self.g['take_surface']()
+        self.g['animation']('off')
+        saved = self.g['static_record'].read_bytes()
+        self.g['legacy_watcher_inactive'] = lambda: True
+        for profile in ('power-saver', 'balanced'):
+            self.g['profile'] = lambda value=profile: value
+            self.g['power']()
+            self.assertEqual(self.g['static_record'].read_bytes(), saved)
+            self.assertFalse(self.fixture.active)
+            self.assertFalse(self.file.exists())
+            self.assertTrue(self.g['mapped']('DP-7', 'noctalia-wallpaper'))
+        self.g['animation']('on')
+        self.assertEqual(self.g['owned_surface'](), 'DP-7')
+        self.assertFalse(self.g['static_record'].exists())
+
+    def test_exit(self):
+        self.g['take_surface']()
+        self.fixture.active = False
+        self.g['release_surface']()
+        self.g['release_surface']()
+        self.assertTrue(self.g['layer']())
+
+    def test_foreign(self):
+        self.file.write_text('other')
+        self.assertRaises(RuntimeError, self.g['release_surface'])
+        self.assertEqual(self.file.read_text(), 'other')
+
+    def test_no_renderer(self):
+        self.visible = False
+        self.g['time'].monotonic.side_effect = [0, 3]
+        with self.assertRaisesRegex(RuntimeError, 'Timed out waiting for Orbit background'):
+            self.g['take_surface']()
+        self.assertFalse(self.file.exists())
+
+    def test_delayed_mapping(self):
+        for automatic in (False, True):
+            with self.subTest(automatic=automatic):
+                self.g['take_surface']()
+                self.g['freeze'](automatic=automatic)
+                self.g['login_ready'] = lambda: True
+                self.visible = False
+
+                def map_frame(delay):
+                    self.assertFalse(self.file.exists())
+                    self.assertTrue(self.g['static_record'].exists())
+                    self.visible = True
+
+                with patch.object(self.g['time'], 'sleep', side_effect=map_frame) as wait:
+                    if automatic:
+                        self.g['resume_auto']()
+                    else:
+                        self.g['animation']('on')
+                    wait.assert_called_once()
+                self.assertEqual(self.g['owned_surface'](), 'DP-7')
+                self.assertFalse(self.g['static_record'].exists())
+
+    def test_automatic_mapping_timeout(self):
+        self.g['take_surface']()
+        self.g['freeze'](automatic=True)
+        saved = self.g['static_record'].read_bytes()
+        self.g['login_ready'] = lambda: True
+        self.visible = False
+        self.g['time'].monotonic.side_effect = [0, 0, 1, 3]
+        with self.assertRaisesRegex(RuntimeError, 'Orbit background on DP-7'):
+            self.g['resume_auto']()
+        self.assertFalse(self.fixture.active)
+        self.assertFalse(self.file.exists())
+        self.assertTrue(self.g['layer']())
+        self.assertEqual(self.g['static_record'].read_bytes(), saved)
+
+    def test_multi(self):
+        self.names.append('DP-2')
+        self.assertRaises(RuntimeError, self.g['take_surface'])
+        self.assertFalse(self.file.exists())
+
+    def test_wrong_override(self):
+        self.g['run'] = lambda *a: 'true' if a[-1].endswith('DP-7.enabled') else self.command(*a)
+        self.assertRaises(RuntimeError, self.g['take_surface'])
+        self.assertFalse(self.file.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -6,7 +6,7 @@ A keyboard-driven Wayland desktop for Arch Linux. Bring the same shortcuts to yo
 
 Umbra brings [Umbriel](https://docs.noctalia.dev/umbriel/), [Noctalia](https://noctalia.dev/) and Luciole together with a set of keyboard shortcuts, desktop settings and optional animated wallpapers.
 
-**This page describes the portable branch, currently in testing for v0.3.0.** [Try it in an Arch VM](#installation).
+**Portable setup is in testing for v0.3.0.** [Try it in an Arch VM](#installation).
 
 ## Why Umbra?
 
@@ -28,9 +28,15 @@ Setting up a second desktop usually means choosing between copying a pile of mac
 
 ## Scope
 
-Umbra targets Arch Linux and Arch-based distributions. You bring a working system and install packages with your usual tools. Umbra configures your desktop account. It leaves your bootloader and login manager alone.
+Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer upgrades packages and offers a greeter. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
 
-The portable setup works from this public repository. Community plugins are optional. The Orbit power and wallpaper integration has been tested on a single laptop display. Multi-monitor testing is still ahead.
+The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity, SSH and LocalSend. We strongly recommend Umbriel Settings for monitor setup and Umbriel Keybinds for searching your shortcuts. Umbra enables scanning of included shortcut files. Orbit display recovery has been tested on a three-monitor CachyOS workstation.
+
+Clean profiles start in Dwindle tiling. The first tiled window fills the available space and the next splits it. Cycle layouts with Super+Alt+L on Standard or Super+L on Personal.
+
+## Arrange your monitors
+
+If you enabled the optional Umbriel Settings plugin, open it from the Noctalia bar and choose **Outputs**. Drag displays to match your desk. Select a display to change its resolution or refresh rate. Choose **Try**, then **Keep** if the layout looks right. If the bar shortcut is missing, run `noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main`.
 
 ## Configuration
 
@@ -48,15 +54,20 @@ Both presets use native TOML. Umbriel places displays automatically unless you k
 
 ## Installation
 
-> **Use the portable branch for a new installation.** The features and instructions above describe that branch. The configuration on `main` assumes a specific three-monitor layout, keyboard and locale. Deploying it can overwrite your settings.
-
-From a fresh Arch VM with Git installed, clone the portable branch into a directory you can keep. Keep it available for rollback and optional Orbit integration.
+Use a disposable Arch VM for the first trial. Take a snapshot before changing packages. Keep the checkout for rollback and optional Orbit integration.
 
 ```sh
-git clone --branch feature/portable-installation https://github.com/lntake/umbra.git
+git clone https://github.com/lntake/umbra.git
 cd umbra
+bash install.sh --plan
 ```
 
-1. Follow the [Arch desktop guide](https://github.com/lntake/umbra/blob/feature/portable-installation/docs/arch-desktop.md) to install the packages and check the stock session.
-2. Pick a [keyboard preset](https://github.com/lntake/umbra/blob/feature/portable-installation/docs/keyboard-presets.md). Log out of the graphical session and follow the [deployment and rollback guide](https://github.com/lntake/umbra/blob/feature/portable-installation/docs/portable-deployment.md) from a local TTY.
-3. For animated wallpapers, complete the [optional Orbit setup](https://github.com/lntake/umbra/blob/feature/portable-installation/docs/orbit-fresh.md) after the desktop works.
+Check the route before running `bash install.sh`. Read the [fresh Arch guide](docs/fresh-install.md) or the [alongside guide](docs/session-integration.md) first. If you see `fresh` on an existing desktop, stop.
+
+### Manual setup
+
+1. Follow the [Arch desktop guide](docs/arch-desktop.md) to install the packages and check the stock session.
+2. Pick a [keyboard preset](docs/keyboard-presets.md). Log out of the graphical session and follow the [deployment and rollback guide](docs/portable-deployment.md) from a local TTY.
+3. For animated wallpapers, complete the [optional Orbit setup](docs/orbit-fresh.md) after the desktop works.
+
+See [additional Wayland sessions](docs/session-integration.md) for the alongside trial and removal instructions.
