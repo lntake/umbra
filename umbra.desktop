@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Umbra
+Comment=Isolated Umbra workstation trial
+Exec=/usr/local/bin/umbra-session
+TryExec=/usr/local/bin/umbra-session
+DesktopNames=Umbriel;

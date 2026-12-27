@@ -1,8 +1,5 @@
 [shell.launcher]
-layout = "full"
-width = 860
-search_position = "top"
-default_view = "all"
-show_icons = true
-app_grid = true
-colorize_icons = false
+layout = "simple"
+categories = false
+compact = true
+app_grid = false
