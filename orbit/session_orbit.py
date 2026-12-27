@@ -177,7 +177,7 @@ def apply_rows(t,g):
 
 def settings(t):
     wave=shader_root()/'wave.frag'
-    need(wave is not None,'Missing installed wave.frag')
+    need(wave.is_file(),'Missing installed wave.frag')
     for rel in ('.config/'+NAME+'/shaders','.local/share/'+NAME,'.cache/'+NAME,'runtime','tmp'):
         (t/rel).mkdir(parents=True,mode=0o700)
     config=t/'.config'/NAME
@@ -566,7 +566,11 @@ def main():
     check_session()
     lock=os.open(P,os.O_DIRECTORY)
     try:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # A profile event can arrive during a renderer restart. Re-read the
+        # current profile after the preceding operation finishes.
+        flags=fcntl.LOCK_EX if mode=='power' else fcntl.LOCK_EX|fcntl.LOCK_NB
+        fcntl.flock(lock,flags)
+        if mode=='power':check_session()
         dispatch(mode)
     finally:os.close(lock)
 if __name__=='__main__':

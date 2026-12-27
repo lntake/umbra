@@ -5,6 +5,16 @@ a fixed theme. This is separate from desktop.py. Umbriel manages windows.
 Noctalia generates the palette. Chromium watches policy changes. The only
 privileged runtime component writes a six-digit RGB colour.
 
+## Without administrator access
+
+Skip this optional installer and decline alongside policy sync. Using Helium as a browser still works. If the build offers GTK under Appearance, try that with a user theme. Compare the toolbar after two desktop colour changes and a browser restart. This can follow toolkit styling but exact live matching to Noctalia's primary colour is unverified.
+
+Noctalia can [render user templates](https://docs.noctalia.dev/noctalia/theming/app-theming/). The missing step is a documented Helium user setting that reloads an arbitrary RGB value. No equivalent was confirmed for the tested build. Avoid editing a running browser's Preferences file. The [Linux managed policy](https://www.chromium.org/administrators/linux-quick-start/) requires administrative provisioning.
+
+If exact automatic colour remains essential, a future Arch package could install a minimal, reviewed, root-owned writer and its narrow permission once. No checkout Python would run as root. This adds packaging and maintenance, keeps a machine-wide policy and still requires administrative installation. This is a proposal only.
+
+Legacy and alongside integrations can reuse an existing external writer and a matching Bash refresh hook at `~/.local/libexec/umbra/helium-browser`. Supply your own trusted hook only if using that writer. The previous external checkout location remains a compatibility fallback. The standalone installer below is separate.
+
 ## Impact
 
 A managed BrowserThemeColor overrides manual theme selection for compatible
@@ -12,7 +22,7 @@ browsers across this machine. Any process running as the installing UID can
 invoke the colour writer without a password. The sudoers entry is tied to
 that numeric UID. Remove it before transferring the account or reusing its UID.
 Never make a policy directory or JSON file user-writable. Do not combine this
-with another policy writer, an enterprise policy or an local browser theme hook.
+with another policy writer, an enterprise policy or a local browser theme hook.
 
 The installer runs its own admin phase with sudo. Review the trusted script
 before use. Keep the original version for removal. A local file scan cannot

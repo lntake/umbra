@@ -1,6 +1,6 @@
 # Umbra fish commands
 
-From the checkout at `~/Projects/umbra`, run `fish config/fish/install.fish` as your desktop user. The installer saves replaced files outside the repository. Open a new fish shell after installation. Run the installer again after pulling changes. It never replaces your entire fish configuration.
+From the checkout, run `fish config/fish/install.fish` as your desktop user. The installer saves replaced files outside the repository. Open a new fish shell after installation. Run the installer again after pulling changes. It never replaces your entire fish configuration.
 
 | Command | Result |
 | --- | --- |
@@ -13,15 +13,13 @@ Both functions require fish and Python 3. The application search uses XDG applic
 
 ## Wallpaper rotation
 
-Install Orbit and its control utility at `~/.local/bin/orbit-wallpaper-control`. Install libnotify for notify-send. Super+Ctrl+Alt+W invokes fav if bound. Super+Alt+Left/Right cycles the rotation, Super+Alt+W picks a random entry, and Super+Ctrl+W opens the settings.
+Install Orbit and its control utility at `~/.local/bin/orbit-wallpaper-control`. Install libnotify for optional notify-send messages. Without it, fav still prints the result. Run check.fish from any directory to check the legacy package list. Super+Ctrl+Alt+W invokes fav if bound. Super+Alt+Left/Right cycles the rotation, Super+Alt+W picks a random entry, and Super+Ctrl+W opens the settings.
 
 Keep at least two installed favourites for rotation. The list is `orbit/favorites.txt` inside the repository. Changes can make Git dirty and block desktop.py deploy. Inspect and commit intentional list changes separately. Shader downloads live under `~/.config/orbit-wallpaper-engine/shaders` and must be installed per machine.
 
 ## Laptop checklist
 
-Clone to `~/Projects/umbra`. You can install these fish functions before deploying the desktop. Keep the existing login session available until you have tested Umbriel. Do not deploy the workstation profile unchanged.
+Keep the checkout at its final location. Inspect the laptop with `umbriel outputs` from stock Umbriel. The legacy watcher uses enabled connectors. See [legacy setup](portable-deployment.md#legacy-orbit). For standalone fav use, run `set -gx UMBRA_ORBIT_DIR "$PWD/orbit"` from the checkout before calling fav. Keep the existing session available during testing.
 
-- The desktop outputs and XWayland primary in umbriel/outputs.toml belong to a three-display workstation. Inspect the laptop with `umbriel outputs` from stock Umbriel.
-- Portal reads DP-3.png. Change that to the laptop panel snapshot before activating the watcher. Check for absolute user paths in generated Noctalia and systemd files.
 - Helium uses an existing policy helper and refresh hook from the local browser integration. Orbit requires separate installation. Check these dependencies before retiring local browser.
 - Keep generated state, authentication tokens, backup directories and user credentials outside Git. Existing Git history may include paths specific to the workstation.

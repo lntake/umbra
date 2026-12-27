@@ -60,6 +60,12 @@ class Routing(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 check(lambda n:node(n,Wants='gone.service') if n=='umbriel.service' else node(n,**missing,**changes))
 
+    def test_reject_ambiguous_install(self):
+        for args in (['install','--plan'], ['--plan','install'], ['']):
+            result=subprocess.run(['bash',here/'install.sh',*args],capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertNotIn('installation route',result.stdout)
+
     def test_route(self):
         with tempfile.TemporaryDirectory() as root:
             code=(here/'desktop-route.sh').read_text()
@@ -72,10 +78,11 @@ class Routing(unittest.TestCase):
             route('alongside',DM='loaded')
             route('alongside',WAYLAND_DISPLAY='wayland-0')
             route('alongside',PKG='plasma-workspace')
-            for f in ('usr/share/xsessions/a.desktop','usr/share/wayland-sessions/a.desktop','.config/umbriel/config.toml'):
+            for f in ('.local/share/umbra-6-session/manifest.json','usr/share/xsessions/a.desktop','usr/share/wayland-sessions/a.desktop','.config/umbriel/config.toml'):
                 path=Path(root)/f
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.touch()
                 route('alongside')
                 path.unlink()
+                path.parent.rmdir()
 if __name__=='__main__':unittest.main()

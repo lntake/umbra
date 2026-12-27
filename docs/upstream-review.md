@@ -173,3 +173,36 @@ and disable the plugin. Minimal keeps the native bar.
 
 GABECUBE user confirmed automatic Orbit recovery after moving a monitor
 and restoring the stacked layout in Umbra 5. Mixed DPI remains unverified.
+
+## Installer choices and legacy migration · 27 December 2026
+
+Umbriel 1.1 owns automatic output placement and exposes enabled connectors with outputs --json. Orbit v0.2.0 names snapshots by connector. Legacy paths use systemd %h and a per-user link so the repository can live anywhere. Noctalia 5.8 owns plugin downloads, template rendering and greeter appearance sync. Keep the existing prompts and automatic matching default, explain the active local grant and retain one-time matching. Neither desktop requires remote login. Remove both SSH choices while preserving existing remote connections. The [LocalSend Plus catalogue](https://noctalia.dev/plugins/community/localsend-plus) describes the locked controller build. See community.md for remaining review work, helium.md for unprivileged alternatives and portable-deployment.md for migration and recovery.
+
+## Deployment and recovery review · 27 December 2026
+
+The [Arch Umbriel 1.1.0-2 package](https://archlinux.org/packages/extra/x86_64/umbriel/)
+ships the expected start-umbriel launcher and user units. The launcher checks
+the user manager with systemctl --user show-environment. Orbit and LocalSend
+need that manager during setup. Umbra owns detection, registration, private
+file selection, update records and file rollback. These decisions precede
+compositor startup. Keep using native optional includes and validation.
+Neither desktop component tracks which files the installer replaced.
+
+[Noctalia 5.8.0-1](https://archlinux.org/packages/extra/x86_64/noctalia/)
+validates a directory without loading saved GUI overrides. Its stock export
+can include a media widget without an audio visualizer. Import that layout
+without requiring both. Retain the compact launcher on clean profiles.
+Private imports follow XDG_CONFIG_HOME for the optional compositor theme.
+Keep Noctalia in charge of wallpaper and native power hooks. Orbit v0.2.0
+cannot supply a snapshot until started. Reuse the initial guided colour,
+the existing sync job and its PNG checks. Serialize private power events
+with renderer changes and check the session again after waiting. Fish
+diagnostics and optional notifications need no compositor changes.
+
+From a clean checkout run `python -IB -m unittest discover -s tests`,
+`python -IB test_session_route.py`, `python -IB tests/portable.py` and
+`python -IB tests/test_keyboard_presets.py --native`. The tests need Git,
+Python 3.11+, Pillow, Bash and Umbriel. See the fresh, alongside, portable
+recovery and power guides for live checks and removal. Retest after any
+launcher, configuration schema, plugin or renderer change. Native validation
+does not exercise login, logout or rendering.

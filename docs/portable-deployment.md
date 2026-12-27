@@ -68,7 +68,21 @@ the interrupted or unwanted deployment, run from the same user and XDG paths:
     python -B desktop.py rollback
 
 This restores overwritten contents and removes files that were absent before
-that deployment. Empty directories can remain. Recovery is file-based and does
-not restore metadata or protect later edits. No full desktop migration is implied.
+that deployment. Empty directories can remain. New backups record deployed
+file hashes in deployed.json. A later content edit stops the entire rollback
+before it writes. Save the edited file outside the managed directories and
+retry. Missing files and already restored contents are accepted to allow
+recovery from an interruption. Old backups without hashes cannot detect later
+edits. Recovery does not restore metadata. No full desktop migration is implied.
 Use --legacy only for the historical workstation validate/deploy route, which
-overwrites managed files. The separate capture command rewrites tracked outputs.
+overwrites managed files. The default legacy outputs file delegates placement to Umbriel. Deployment keeps a local regular outputs.toml unless you supply --monitors or replace the checkout default with a captured layout. The separate capture command rewrites tracked outputs. Keep captures private.
+
+## Legacy Orbit
+
+These steps apply only to a workstation already using the legacy Orbit watcher with its external browser integration. Portable and alongside installs have independent launchers. Leave the working checkout in place during trials. Before updating a live legacy checkout, save its revision, configuration, units and private monitor layout. If your only layout is in the old repository, copy it outside Git before updating. Use the private file with --monitors when validating and deploying.
+
+From the final checkout, run `python -IB orbit/portal.py stage` to check link destinations. Review any conflicts. From the original Umbriel session with its existing renderer and browser helper, run `python -IB orbit/portal.py activate` before using the updated shortcuts. This adds a stable link at `~/.local/libexec/umbra-legacy-orbit` and restarts the watcher. Existing links pointing to another checkout block activation. Keep that checkout in place or detach from it first. Reload Noctalia after activation and check the watcher journal, wallpaper, colour and shortcuts. Rerun the Fish installer if using fav.
+
+The legacy snapshot uses the enabled connector named in UMBRA_ORBIT_OUTPUT, then the configured XWayland primary when no override is set, otherwise the first enabled connector in sorted order. Set the override consistently for the watcher and desktop shortcuts. Check the selection after unplugging a monitor.
+
+To undo, run `python -IB orbit/portal.py detach` from the active checkout before moving it. Restore the earlier checkout and saved configuration and reactivate the previous integration. File rollback alone does not manage watcher links.

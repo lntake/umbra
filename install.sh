@@ -4,11 +4,12 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 # Keep the guided fresh path behind desktop detection, including from SSH.
 source ./desktop-route.sh
-case ${1:-install} in
+case ${1-install} in
     --status|--uninstall|--verify|--orbit)
         exec python -IB ./session.py "$@" ;;
-    install|--plan) ;;
-    *) echo 'Usage: bash install.sh [--plan|--status ID|--uninstall ID|--verify ID]' >&2; exit 2 ;;
+    install|--plan)
+        if (( $# > 1 )); then echo 'Use bash install.sh or bash install.sh --plan alone.' >&2; exit 2; fi ;;
+    *) echo 'Usage: bash install.sh [--plan|--status ID|--uninstall ID|--verify [ID]|--orbit ID ACTION]' >&2; exit 2 ;;
 esac
 route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
 echo "Umbra installation route: $route"
@@ -23,6 +24,8 @@ stage=preflight
 target_changed=0
 backup=
 armed=0
+request="$HOME/.local/state/umbra-orbit/greeter-request"
+request_id=
 source ./greeter-auth.sh
 die() { printf 'Umbra: %s\n' "$*" >&2; exit 1; }
 finish() {
@@ -30,6 +33,11 @@ finish() {
     (( rc )) || return 0
     set +e
     printf 'Stopped during %s. No reboot requested.\n' "$stage" >&2
+    if [[ -n $request_id && -f $request && ! -L $request ]] &&
+       [[ $(stat -c '%d:%i:%z' -- "$request") == "$request_id" ]] &&
+       cmp -s -- "$request" - <<< "$greeter_theme"; then
+        rm -- "$request" || echo "Check pending request at $request" >&2
+    fi
     undo_appearance_sync
     if (( armed )); then
         printf 'Undoing graphical login. Original config in %s\n' "$backup" >&2
@@ -146,6 +154,13 @@ free_console() {
     done
 }
 greeter_theme=no
+if [[ $mode == greeter ]]; then
+    [[ ! -e $request && ! -L $request ]] || die "Existing greeter setup preserved at $request"
+    if [[ $orbit == no ]]; then
+        path="$HOME/.local/libexec/umbra/greeter.py"
+        [[ ! -e $path && ! -L $path ]] || die "Existing greeter helper preserved at $path"
+    fi
+fi
 mapfile -t packages < docs/arch-packages.txt
 if [[ $preset == personal ]]; then packages+=(alacritty); fi
 if [[ $mode == greeter ]]; then
@@ -157,7 +172,7 @@ if [[ $mode == greeter ]]; then
     packages+=(greetd noctalia-greeter procps-ng)
     echo 'Umbra applies the greeter theme after your first desktop sign-in.'
     echo 'The wallpaper, palette and display layout will be visible on the system login screen.'
-    echo "Option 1 persistently authorizes $greeter_user to sync appearance without further prompts from an active local session."
+    echo "Option 1 persistently authorizes $greeter_user to sync appearance without further prompts from an active local session. Login still requires authentication. The wallpaper is visible before sign-in."
     echo 'Login still requires authentication. Option 2 requests one authenticated sync and grants no new permission.'
     selection=$(choose 'Greeter appearance' 1 'Match desktop automatically (recommended)' 'Apply Umbra theme once')
     greeter_theme=auto
@@ -175,19 +190,14 @@ if [[ $profile != minimal ]]; then
     fi
 fi
 choices="$choices:$greeter_theme:$widgets"
-ssh_choice=1
-if systemctl is-active --quiet sshd.service && systemctl is-enabled --quiet sshd.service; then
-    echo 'OpenSSH is already running and enabled at boot. Keeping existing settings.'
-else
-    echo 'OpenSSH allows remote login from reachable networks under your existing SSH and firewall policy.'
-    ssh_choice=$(choose 'Remote access' 1 'Leave SSH unchanged' 'Install OpenSSH and enable remote login now and at boot')
-    if [[ $ssh_choice == 2 ]]; then
-        case ",$widgets," in *,ssh,*) ;; *) packages+=(openssh) ;; esac
-    fi
-fi
 if [[ $browser != none && $browser != helium ]]; then packages+=("$browser"); fi
 if [[ $ocr == yes ]]; then packages+=(slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard); fi
 if [[ $power == yes ]]; then packages+=(power-profiles-daemon upower python-gobject); fi
+if [[ $orbit == yes || ,$widgets, == *,send,* ]]; then
+    stage='user service preflight'
+    systemctl --user show-environment >/dev/null ||
+        die 'A systemd user session is required for Orbit or LocalSend. Sign in directly or skip these options.'
+fi
 if [[ $orbit == yes ]]; then
     packages+=(base-devel pkgconf wayland mesa libglvnd libpng quickshell python-pillow)
     for path in "$HOME"/.local/bin/orbit-wallpaper-* "$HOME"/.config/systemd/user/{orbit-wallpaper*,umbra-orbit*} "$HOME"/.config/noctalia/9{7,8}-umbra* "$HOME/.local/libexec/umbra-orbit" "$HOME/.local/state/umbra-orbit" "$HOME/.config/orbit-wallpaper-engine" "$HOME/.local/share/orbit-wallpaper-engine" "$HOME/.cache/orbit-wallpaper-engine"; do
@@ -200,13 +210,6 @@ if [[ $orbit == yes ]]; then
 fi
 stage='package installation'
 sudo pacman -Syu --needed --noconfirm -- "${packages[@]}"
-if [[ $ssh_choice == 2 ]]; then
-    stage='OpenSSH setup'
-    sudo systemctl enable --now sshd.service
-    systemctl is-enabled --quiet sshd.service
-    systemctl is-active --quiet sshd.service
-    echo 'OpenSSH is running and enabled at boot.'
-fi
 stage='session checks'
 if [[ $power == yes ]]; then
     python -IB -c 'from gi.repository import Gio, GLib'
@@ -322,7 +325,8 @@ if [[ $mode == greeter ]]; then
         mkdir -p "$HOME/.local/libexec/umbra"
         ln -sT "$PWD/orbit/portal.py" "$HOME/.local/libexec/umbra/greeter.py"
     fi
-    ( set -C; echo "$greeter_theme" > "$HOME/.local/state/umbra-orbit/greeter-request" )
+    ( set -C; echo "$greeter_theme" > "$request" )
+    request_id=$(stat -c '%d:%i:%z' -- "$request")
 fi
 if [[ $greeter_theme == auto ]]; then
     stage='constrained greeter appearance authorization'

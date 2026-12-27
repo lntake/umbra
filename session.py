@@ -74,7 +74,13 @@ def copy_workstation(cu,d):
         if table not in sec:
             text+='\n[input.'+table+']\n'+k+' = '+enc(v)+'\n'
             sec[table]={k:v}
-        elif sec[table].get(k)!=v:
+        elif k not in sec[table]:
+            # A cursor theme or size does not imply a focus preference.
+            header=r'(?m)^[ \t]*\[input\.'+table+r'\][ \t]*(?:#[^\n]*)?$'
+            text,count=re.subn(header,lambda m:m[0]+'\n'+k+' = '+enc(v),text)
+            ensure(count==1,'Inspect input.'+table+' before generating profile')
+            sec[table][k]=v
+        elif sec[table][k]!=v:
             replace(k,v);sec[table][k]=v
     ensure(tomllib.loads(text)==cfg,'Unexpected compositor change')
     ensure(not re.search(r'(?i)umbra-orbit|orbit-wallpaper|/portal\.py|systemctl --user|\.config/umbriel/',text),'Review shared compositor references')
@@ -108,6 +114,20 @@ def copy_workstation(cu,d):
     print('Outputs copied:',len(outputs.get('output',{})),'Total bindings:',len(keys))
     ensure(all((U/n).read_bytes()==v for n,v in raw.items()),'Host inputs changed during staging')
 
+def wave_shader():
+    name='orbit-wallpaper-engine'
+    return next((x for x in (H/'.local/share'/name/'wave.frag',H/'.config'/name/'shaders/wave.frag') if x.is_file()),None)
+
+def choose_orbit():
+    missing=[tool for tool in ('git','make','cc','pkg-config') if not shutil.which(tool)]
+    if not wave_shader():missing.append('wave.frag')
+    try:import PIL.Image
+    except ImportError:missing.append('python-pillow')
+    if missing:
+        print('Private Orbit unavailable. Missing '+', '.join(missing)+'. Using static wallpaper.')
+        return False
+    return confirm('Build private Orbit with horizontal spanning? May download pinned Orbit v0.2.0.',True)
+
 def integrate(d,cu,cn,g):
     cfg=cu/'config.toml'
     text=cfg.read_text()
@@ -121,7 +141,7 @@ def integrate(d,cu,cn,g):
         dest=d/'orbit'
         shaders=dest/'shaders';shaders.mkdir(parents=True)
         name=o['NAME']
-        wave=next((x for x in (H/'.local/share'/name/'wave.frag',H/'.config'/name/'shaders/wave.frag') if x.is_file()),None)
+        wave=wave_shader()
         ensure(wave,'Missing Orbit wave shader. Choose static or install Orbit first.')
         shutil.copyfile(wave,shaders/'wave.frag')
         if extras:
@@ -276,7 +296,7 @@ def status():
         try:
             if p.stat().st_uid==os.getuid() and (p/'comm').read_text().strip()=='noctalia':
                 env=(p/'environ').read_bytes().split(b'\0')
-                print('Noctalia private roots:',all(os.fsencode('NOCTALIA_'+k.upper()+'_HOME='+str(P/k)) in env for k in ('config','state')))
+                print('Noctalia private roots:',all(os.fsencode('NOCTALIA_'+k.upper()+'_HOME='+str(P/k)) in env for k in ('config','data','state')))
         except OSError:pass
     for name in ('umbra-orbit.service','orbit-wallpaper-engine.service'):
         print(name,ctl('show',name,'-p','SubState','--value'))
@@ -303,15 +323,18 @@ def choose_settings():
 
 def choose_plugins():
     selected=[]
+    print('Optional third-party plugins run as your user and can access files, run commands and use the network.')
+    print('Copies come from your local installation. Version labels do not verify contents.')
+    print('Umbra offers no plugin support or warranty. Enable only plugins you trust at your own risk.')
     print('Strongly recommended: Settings for displays and Keybinds for shortcut search.')
     if confirm('Enable Umbriel Settings for monitor placement and refresh rates? Copies an active local third-party plugin that runs as your user.',True):
         selected.append('settings')
     if confirm('Enable Umbriel Keybinds to search custom shortcuts and included files? Copies a local third-party plugin that runs as your user and caches shortcuts.',True):
         selected.append('keys')
     if confirm('Copy other reviewed, active local plugins? Third-party code runs as your user.'):
-        for k,name in [('cat','Cat'),('todo','To Do'),('notes','Sticky Notes'),('ssh','SSH Launcher')]:
+        for k,name in [('cat','Cat'),('todo','To Do'),('notes','Sticky Notes')]:
             if confirm(name,True):selected.append(k)
-        if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off.'):selected.append('send')
+        if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off. Review firewall rules and avoid untrusted networks.'):selected.append('send')
     return selected
 
 def main():
@@ -344,10 +367,7 @@ def main():
         if runpy.run_path(str(R/'session_browser.py'))['available']():
             browser_sync=confirm('Sync Helium via existing local browser helper? Affects compatible browsers machine-wide until normal logout.')
         else:print('Skipping Helium. No compatible local browser policy setup.')
-        animated=confirm('Build private Orbit with horizontal spanning? May download pinned Orbit v0.2.0.',True)
-        if animated:
-            try:import PIL.Image
-            except ImportError:raise RuntimeError('Orbit snapshot colours require python-pillow')
+        animated=choose_orbit()
         extras=animated and confirm('Copy additional local shaders for cycling?')
         print('No upgrade, package installation or display manager changes.')
         install()
@@ -392,6 +412,7 @@ def main():
         if (P/'config/noctalia/zzz-umbra-theme.toml').exists():
             runpy.run_path(str(R/'session_theme.py'))['verify'](P,R)
         if not (P/'orbit').is_dir():return
+    ensure((P/'orbit/session_orbit.py').is_file(),'No private Orbit installation for '+ID+'. This is a static profile.')
     op='status' if mode=='verify' else args[2]
     ensure(op in ('list','favorite','settings','use','status','toggle','fps','prev','next','random','on','off'),'Unknown action')
     if op=='use':op='use:'+args[3]

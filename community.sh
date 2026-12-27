@@ -3,7 +3,9 @@ choose_widgets() {
     widgets=none
     local item key description consent
     echo 'Optional Noctalia community plugins. Skipping keeps a fully native bar.'
-    echo 'These run third-party code as your user. Noctalia fetches current versions and manages updates.'
+    echo 'Third-party plugins run as your user and can access files, run commands and use the network.
+    Noctalia fetches current versions, which may differ from reviewed versions.
+    Umbra offers no plugin support or warranty. Enable only plugins you trust at your own risk.'
     consent=$(choose 'Umbriel Settings (strongly recommended) • GUI for monitor layout and refresh rates. Can edit compositor and app defaults. Installs python-tomlkit and libnotify.' 1 Enable Skip)
     if [[ $consent == 1 ]]; then
         widgets=settings
@@ -17,8 +19,7 @@ choose_widgets() {
         'cat|Cat • animated CPU indicator using a bundled font' \
         'todo|To Do • local task list and reminders, reads and writes a JSON file' \
         'notes|Sticky Notes • local notes, background service and clickable web links' \
-        'ssh|SSH Launcher • /ssh reads trusted SSH aliases and launches connections, installs the OpenSSH client package' \
-        'send|LocalSend Plus • installs Rust build tools and builds a network file transfer helper after login. Starts hidden, approval required'
+        'send|LocalSend Plus • installs Rust build tools and builds a network file transfer helper after login. Starts hidden with manual approval. A LAN listener may still be reachable. Review firewall rules and avoid untrusted networks'
     do
         key=${item%%|*}
         description=${item#*|}
@@ -29,7 +30,6 @@ choose_widgets() {
                     packages+=(rust zenity wl-clipboard)
                     if [[ ${orbit:-no} != yes ]]; then packages+=(gcc make pkgconf); fi
                     ;;
-                ssh) packages+=(openssh) ;;
             esac
             if [[ $widgets == none ]]; then widgets=$key; else widgets+=",$key"; fi
         fi

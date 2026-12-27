@@ -16,6 +16,23 @@ For manual recovery from SSH after this fresh greeter installation, use the actu
 
 If the original default was multi-user.target, restore it with `sudo systemctl set-default multi-user.target`. See [file recovery](portable-deployment.md#recovery) for user configuration. Restore the VM snapshot for a full reset including packages.
 
+## Preflight and validation
+
+Use `bash install.sh --plan` alone. An existing numbered session directory is
+evidence of an alongside setup even if its desktop entry is missing. For Orbit
+or LocalSend, check `systemctl --user show-environment >/dev/null` from the
+installing account. A missing user manager stops setup before package changes.
+Review existing greeter request and helper files if reported. On failure,
+the installer drops its pending first-login theme request if unchanged.
+Deployed desktop files and their helper remain in place.
+
+The guided stage calls both `umbriel config validate` and
+`noctalia config validate` on temporary configuration before writing it.
+Warnings about selected plugins can occur before first login. Verify their
+panels after download. Repeating the identical guided desktop.py deployment
+preserves the backup pointer. This does not make the entire package and
+greeter installer repeatable. A guided static profile omits the Orbit include.
+
 ## Guided desktop trial on UmbraLab
 
 Choose Minimal for the base shell. Recommended and Personal add native bar and dock settings, dark wallpaper colours, and Noctalia templates for the terminal, Luciole and Umbriel. Personal defaults to Swedish and Alacritty. Keyboard layout applies to Umbriel only. The greeter keeps the system layout. Select Firefox, Chromium or neither. Both browser shortcuts use the selected executable. The installer asks xdg-mime to register the browser. OCR is available with Personal shortcuts. No private files or automatic login are included. See [optional community widgets](community.md).
@@ -37,9 +54,7 @@ Umbriel launches the static first-login check. Orbit uses its existing sync job.
 
 ## Remote access
 
-An active, enabled sshd.service is preserved without a prompt. Otherwise choose whether to leave SSH unchanged (default) or install Arch's openssh package and enable sshd.service immediately and at boot. The installer never disables an existing service or edits firewall rules, keys or sshd_config. Verify access from another machine before relying on it. The SSH trial launcher requires an already reachable VM. Local installation can enable SSH for the first time.
-
-For a service newly enabled by this trial, use sudo systemctl disable --now sshd.service from a local console to undo service activation. Keep access available if SSH is your only route. Umbriel and Noctalia do not manage remote logins. Pacman and systemd handle this independently of the desktop preset.
+Umbra leaves SSH setup to the administrator. It offers no server or SSH Launcher installation, never enables or disables sshd and leaves existing access in place. A full Arch upgrade may still update installed packages. Use a local console or an already configured SSH connection. If you enable remote access separately, restrict it to trusted networks with your firewall and verify authentication settings.
 
 ## Appearance authorization and recovery
 

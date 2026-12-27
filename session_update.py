@@ -74,10 +74,14 @@ def update(p,settings):
             enabled.append(ident)
             end.insert(end.index('control-center') if 'control-center' in end else len(end),'umbra_settings')
             changes.update({'plugins.enabled':enabled,'widget.umbra_settings.type':ident+':settings','bar.default.end':end})
+        for directory in created:
+            for new_file in directory.rglob('*'):
+                if new_file.is_file():
+                    rec['files'][str(new_file.relative_to(p))]=sha(new_file.read_bytes())
         patch[target]=a['render'](changes).encode()
         for f,data in patch.items():
             put(f,data)
-            if f!=b:rec['files'][str(f.relative_to(p))]=sha(data)
+            rec['files'][str(f.relative_to(p))]=sha(data)
         sp.run(['umbriel','config','validate','-c',c/'config.toml'],check=True,timeout=20)
         sp.run(['noctalia','config','validate',n],env=env,check=True,timeout=30)
         after=a['export'](env)

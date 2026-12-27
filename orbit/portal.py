@@ -1,11 +1,11 @@
-"""Umbra Orbit integration. Install as ~/Projects/umbra/orbit/portal.py."""
+"""Umbra Orbit integration. Legacy and portable desktop support."""
 from pathlib import Path
 import os,sys,subprocess as sp,fcntl,json,re,hashlib,time,tomllib,shutil
 home=Path.home()
 base=Path(__file__).resolve().parent
 repo=base.parent
 cfg=Path(os.getenv('XDG_CONFIG_HOME') or home/'.config')
-image=home/'.cache/orbit-wallpaper-engine/DP-3.png'
+legacy_dir=home/'.local/libexec/umbra-legacy-orbit'
 ctl=home/'.local/bin/orbit-wallpaper-control'
 unit='orbit-wallpaper-engine.service'
 def browser_paths(home):
@@ -17,6 +17,9 @@ def browser_paths(home):
     writer=writers[0]
     prefix=writer.name[:-len(suffix)]
     if not re.fullmatch('[a-zA-Z0-9_-]+',prefix):return missing,missing
+    script=home/'.local/libexec/umbra/helium-browser'
+    if script.is_file():return writer,script
+    # Keep the existing external refresh hook working during migration.
     script=home/'Projects'/(prefix+'-cachyos')/'config'/prefix/'hooks/theme-set.d/helium-browser'
     return writer,script
 wrapper,hook=browser_paths(home)
@@ -223,6 +226,15 @@ def alacritty():
     os.replace(t.name,path)
 
 static_record = state / 'static.json'
+INITIAL_COLOR = 'color:#241738'
+
+
+def cold_wallpaper():
+    # A fresh guided desktop has no Orbit PNG until its first animated login.
+    if native_surface() and run('noctalia', 'msg', 'wallpaper-get').lower() == INITIAL_COLOR:
+        return INITIAL_COLOR
+    return wallpaper()
+
 
 def global_wallpaper():
     value = run('noctalia', 'msg', 'config-get', 'wallpaper.enabled')
@@ -366,6 +378,10 @@ def freeze(automatic=False):
 def resume():
     require(static_record.exists(), 'No Umbra static record')
     saved = json.loads(static_record.read_text())
+    first_snapshot = saved.get('cold') and saved.get('snapshot') == INITIAL_COLOR
+    if first_snapshot:
+        require(native_surface() and layer() and cold_wallpaper() == INITIAL_COLOR,
+                'Initial wallpaper changed. Check Noctalia before recovery.')
     run('systemctl', '--user', 'start', unit)
     deadline = time.monotonic() + 75
     while True:
@@ -381,13 +397,21 @@ def resume():
     # A cold saver login has no running renderer to sample.
     require((saved.get('cold') is True and saved['original'] is None) or
             current == saved['original'], 'Shader or FPS changed. Inspect Orbit before recovery')
+    if first_snapshot:
+        # Queue while holding cycle.lock. The sync job needs that lock to take
+        # the surface after persisting and checking the first renderer PNG.
+        run('systemctl', '--user', 'start', '--no-block', 'umbra-orbit-sync.service')
+        static_record.unlink()
+        return True
     if layer():
         set_layer(False)
     static_record.unlink()
+    return False
 
 def animation(action):
     require(session(), 'Run in Umbriel')
     with lock('cycle.lock'):
+        awaiting_snapshot = False
         toggle = action == 'toggle'
         if toggle:
             action = 'on' if static_record.exists() else 'off'
@@ -399,14 +423,14 @@ def animation(action):
             else:
                 freeze()
         elif action == 'on':
-            resume()
+            awaiting_snapshot = resume()
         else:
             require(action == 'status', 'Use animation status, off, on or toggle')
         observed = service_state(), layer(), static_record.exists()
         print('Renderer', observed[0], 'Noctalia wallpaper', observed[1],
               'static record', observed[2])
         if action != 'status':
-            expected = ('inactive', True, True) if action == 'off' else ('active', False, False)
+            expected = ('inactive', True, True) if action == 'off' else ('active', awaiting_snapshot, False)
             require(observed == expected, 'Unexpected animation state. Check animation status')
     if toggle:
         fps_notify('Wallpaper animation ' + action)
@@ -426,9 +450,20 @@ def sync(*, wait=False):
         if not static_record.exists():
             sync_image()
 
+def legacy_image():
+    names = portable_outputs()
+    require(names, 'No active Umbriel output')
+    preferred = os.getenv('UMBRA_ORBIT_OUTPUT')
+    if not preferred:
+        layout = cfg/'umbriel/outputs.toml'
+        if layout.is_file():
+            preferred = tomllib.loads(layout.read_text()).get('general', {}).get('xwayland_primary_output')
+    connector = preferred if preferred in names else names[0]
+    return home/'.cache/orbit-wallpaper-engine'/(connector+'.png')
+
 def sync_image():
-    data=image.read_bytes()
-    require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)>25000,'DP-3 snapshot missing or likely black')
+    data=legacy_image().read_bytes()
+    require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)>25000,'Orbit snapshot missing or likely black')
     target=state/('orbit-'+hashlib.sha256(data).hexdigest()[:16]+'.png')
     if not target.exists():
         temp=target.with_suffix('.tmp')
@@ -542,13 +577,15 @@ def profile():
 
 
 def resume_auto():
-    require(wallpaper() == json.loads(static_record.read_text())['snapshot'],
+    saved = json.loads(static_record.read_text())
+    current = cold_wallpaper() if saved.get('cold') else wallpaper()
+    require(current == saved['snapshot'],
             'Wallpaper changed. Inspect before manual resume.')
     require(api('config', 'get', '--json').get('pending_changes') == [],
             'Finish pending Orbit edits before automatic resume')
     inactive = service_state() == 'inactive'
     try:
-        resume()
+        return resume()
     except Exception:
         if inactive and layer() and service_state() == 'active':
             run('systemctl', '--user', 'stop', unit)
@@ -582,9 +619,11 @@ def login():
             set_layer(True)
         if current == 'power-saver' and not static_record.exists():
             require(service_state() == 'inactive', 'Check renderer state')
-            save_static(dict(original=None, cold=True, snapshot=wallpaper()), True)
+            save_static(dict(original=None, cold=True, snapshot=cold_wallpaper()), True)
         if current in ('balanced', 'performance') and auto_static():
-            resume_auto()
+            if resume_auto():
+                print('Orbit login ready, first snapshot queued', flush=True)
+                return
         elif static_record.exists():
             print('Static mode preserved')
             return
@@ -711,10 +750,11 @@ def watch():
                     last = None
                     time.sleep(2)
                     continue
-                stamp=image.stat().st_mtime_ns
+                image=legacy_image()
+                stamp=(image,image.stat().st_mtime_ns)
                 if stamp!=last:
                     time.sleep(1)
-                    if stamp!=image.stat().st_mtime_ns: continue
+                    if stamp!=(legacy_image(),image.stat().st_mtime_ns): continue
                     sync(wait=True)
                     last=stamp
             except Exception as e:
@@ -722,56 +762,17 @@ def watch():
                 time.sleep(5)
             time.sleep(1)
 def stage():
-    require(base==home/'Projects/umbra/orbit','Install as ~/Projects/umbra/orbit/portal.py')
-    require(wrapper.is_file() and hook.is_file(),'Check existing local browser wrapper and helium-browser hook before setup')
-    print('Current browser colour:',existing())
-    a=repo/'umbriel/config.toml'
-    b=repo/'umbriel/bindings.toml'
-    text=a.read_text()
-    bindings=b.read_text()
-    require('portal.py' not in text+bindings and '[include.optional]' not in text,'Already staged or custom includes present')
-    require('autostart = ["noctalia"]' in text,'Review existing autostart')
-    text=text.replace('autostart = ["noctalia"]','autostart = ["noctalia", "systemctl --user start umbra-orbit.service"]')
-    text+='\n[include.optional]\nfiles = ["noctalia.toml"]\n'
-    for k,arg in [('Right','next'),('Left','prev')]:
-        bindings+=f'\n"Mod+Alt+{k}" = {{ action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py {arg}", repeat = false }}\n'
-    main=tomllib.loads(text)
-    keys=tomllib.loads(bindings)['keybinds']
-    require(not main['keybinds'].keys() & keys.keys(),'Conflicting bindings')
-    require('ORBIT_WALLPAPER_SKIP_INTRO=1' in (base/'renderer.env').read_text(),'Keep the verified skip-intro setting')
-    (base/'accent.in').write_text('{{ colors.primary.default.hex }}\n')
-    (base/'95-umbra.toml').write_text(f"""[wallpaper]
-enabled = false
-[theme]
-source = "wallpaper"
-wallpaper_scheme = "m3-content"
-[theme.templates.user.umbra_helium]
-input_path = "{base}/accent.in"
-output_path = "$XDG_CONFIG_HOME/noctalia/umbra-accent.hex"
-post_hook = "python3 {base}/portal.py helium"
-""")
-    (base/'95-umbra.conf').write_text(f"""[Unit]
-PartOf=umbriel-session.target
-[Service]
-UnsetEnvironment=ORBIT_WALLPAPER_DISABLE_SNAPSHOTS PS3_WAVE_DISABLE_SNAPSHOTS
-EnvironmentFile={base}/renderer.env
-""")
-    (base/'umbra-orbit.service').write_text(f"""[Unit]
-Description=Umbra Orbit palette watcher
-PartOf=umbriel-session.target
-[Service]
-ExecStart=/usr/bin/python3 {base}/portal.py watch
-Restart=on-failure
-RestartSec=5
-""")
-    a.write_text(text)
-    b.write_text(bindings)
+    # The legacy units and shortcuts already ship in their final form.
+    # Older versions rewrote tracked files with the current checkout path.
+    for src, dst in links():
+        require(src.exists() and (not os.path.lexists(dst) or dst.resolve()==src),'Inspect '+str(dst))
+    print('Legacy Orbit paths checked.')
+
 def links():
-    return [(base/'95-umbra.conf',cfg/'systemd/user'/f'{unit}.d/95-umbra.conf'),(base/'95-umbra.toml',cfg/'noctalia/95-umbra.toml'),(base/'umbra-orbit.service',cfg/'systemd/user/umbra-orbit.service')]
+    return [(base,legacy_dir),(base/'95-umbra.conf',cfg/'systemd/user'/f'{unit}.d/95-umbra.conf'),(base/'95-umbra.toml',cfg/'noctalia/95-umbra.toml'),(base/'umbra-orbit.service',cfg/'systemd/user/umbra-orbit.service')]
 def activate():
     require(session(),'Run in Umbriel')
-    for src,dst in links():
-        require(src.exists() and (not os.path.lexists(dst) or dst.resolve()==src),'Inspect '+str(dst))
+    stage()
     for src,dst in links():
         dst.parent.mkdir(parents=True,exist_ok=True)
         if not dst.exists(): dst.symlink_to(src)
@@ -785,6 +786,8 @@ def detach():
     if (state/'original.hex').exists(): helium(True)
 if __name__=='__main__':
     try:
+        if len(sys.argv)<2:
+            sys.exit('Specify an Orbit action, e.g. animation status or fps status')
         cmd=sys.argv[1]
         if cmd == 'static-greeter':
             request_greeter(static=True)
@@ -812,7 +815,7 @@ if __name__=='__main__':
     except BlockingIOError:
         if sys.argv[1:] == ['animation', 'toggle']:
             fps_notify('Orbit busy. Retry when idle.')
-        if sys.argv[1] in ('animation', 'watch', 'login'):
+        if sys.argv[1] in ('animation', 'watch', 'login', 'prev', 'next', 'random', 'use'):
             sys.exit('Orbit busy. Retry when idle.')
         if sys.argv[1] == 'fps':
             if sys.argv[2:] == ['cycle']:

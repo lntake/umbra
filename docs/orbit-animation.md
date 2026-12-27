@@ -5,7 +5,6 @@ API v1 and Noctalia responses. Manual service handoff tested on CachyOS with
 Umbriel 1.1.0 and Noctalia 5.8.0. Requires the existing Orbit integration
 and python-pillow for PNG decoding. Greeter integration is unchanged.
 
-From the checkout apply the patch with git apply after git apply --check.
 Run python -B tests/test_orbit_animation.py, python -B tests/test_orbit_fps.py
 and python -B desktop.py validate. With Orbit active and Noctalia wallpaper
 disabled, restart umbra-orbit.service with systemctl --user restart to load
@@ -26,8 +25,7 @@ and retry on. For manual recovery start orbit-wallpaper-engine.service with
 systemctl --user start, verify orbit-wallpaper-control status --json reports
 ready with all surfaces, then run noctalia msg config-set wallpaper.enabled false.
 Move static.json aside if present and restart umbra-orbit.service. Check
-animation status. Return to animated mode before git apply -R on this patch,
-then restart the watcher again.
+animation status. Return to animated mode before changing the checkout used by the watcher.
 
 ## Keyboard and watcher
 
@@ -38,7 +36,7 @@ Interactive commands still return immediately when busy.
 
 For an existing customized session, back up ~/.config/umbriel/bindings.toml
 and insert only the animation toggle entry from umbriel/bindings.toml in
-[keybinds]. The checkout path follows the existing ~/Projects/umbra convention.
+[keybinds]. Use the [legacy Orbit link](portable-deployment.md#legacy-orbit).
 Validate with umbriel config validate. Restart umbra-orbit.service after
 upgrading portal.py. Check both presses with animation status, then fps status.
 For rollback return to animated mode first, restore the previous bindings

@@ -1,4 +1,4 @@
-import argparse
+import argparse, hashlib
 import os, sys, json, shutil, tempfile, subprocess as sp, tomllib, re
 from pathlib import Path
 root = Path(__file__).resolve().parent
@@ -47,7 +47,8 @@ def validate(source=None):
     for f in files:
         if f.endswith(".toml"): tomllib.loads((source/f).read_text())
         else: compile((source/f).read_text(), f, "exec")
-    check_layout(source/layout_file)
+    if source != root or tomllib.loads((source/layout_file).read_text()):
+        check_layout(source/layout_file)
     native_validate(source)
 
 def check_layout(path):
@@ -96,6 +97,14 @@ def deploy(source=None):
         validate()
     else:
         validate(source)
+    if source is None and not tomllib.loads((root/layout_file).read_text()):
+        # Keep a host layout across a legacy update. Validate it with the new files.
+        current = safe_destination(layout_file)
+        if current.exists() or current.is_symlink():
+            require(current.is_file() and not current.is_symlink(), f"Review {current}")
+            if tomllib.loads(current.read_text()):
+                with_layout(validate, current)
+            return install(root, [f for f in files if f != layout_file])
     install(source or root, files)
 
 def portable(action, profile, preset, guided=None):
@@ -121,7 +130,7 @@ def portable(action, profile, preset, guided=None):
     if action == "deploy":
         current = safe_destination(main_file)
         require(not current.is_symlink(), f"Review {current}")
-        if current.exists():
+        if current.exists() and guided is None:
             previous = next((k for k, v in configs.items() if current.read_bytes() == v.encode()), None)
             require(previous, f"Preserve customized {current}. Review migration separately.")
             preset = preset or previous
@@ -159,9 +168,13 @@ def portable(action, profile, preset, guided=None):
                 if path.exists():
                     require(path.is_file(), f"Review {path}")
                     copy(path, stage/f)
-        if guided:
+        if guided is not None:
             import runpy
             runpy.run_path(str(checkout("guided.py")))["configure"](stage, selected, preset, guided)
+            if action == "deploy" and current.exists():
+                require(current.read_bytes() == (stage/main_file).read_bytes(),
+                        f"Preserve customized {current}. Review migration separately.")
+            sp.run(["noctalia", "config", "validate", stage/"noctalia"], check=True)
         native_validate(stage)
         if action == "deploy":
             install(stage, [*selected, main_file], portable_mode=True)
@@ -189,6 +202,9 @@ def install(source, names, portable_mode=False):
         if exists:
             copy(cfg/f, backup/f)
     (backup/"manifest.json").write_text(json.dumps(managed, indent=2))
+    # Distinguish later user edits from an interrupted installation.
+    deployed = {f: hashlib.sha256((source/f).read_bytes()).hexdigest() for f in managed}
+    (backup/"deployed.json").write_text(json.dumps(deployed))
     (backup/"commit").write_text(run("git","rev-parse","HEAD"))
     latest = state/"latest"
     previous = latest.read_bytes() if latest.is_file() else None
@@ -227,9 +243,14 @@ def rollback():
     backup = state/name
     require(not backup.is_symlink() and (backup/"commit").is_file(), "No backup")
     manifest = backup/"manifest.json"
+    deployed = None
     if manifest.is_file():
         managed = json.loads(manifest.read_text())
         require(isinstance(managed, dict) and managed, "Invalid manifest")
+        hashes = backup/"deployed.json"
+        if hashes.is_file():
+            deployed = json.loads(hashes.read_text())
+            require(isinstance(deployed, dict) and deployed.keys() == managed.keys(), "Invalid deployed file list")
     else:
         # Legacy backups cannot distinguish absent files from unmanaged ones.
         print("Legacy backup. Restoring saved files only.")
@@ -242,6 +263,11 @@ def rollback():
         require(type(exists) is bool and not saved.is_symlink()
                 and not saved.parent.is_symlink() and saved.is_file() == exists,
                 f"Invalid backup entry {f}")
+        if deployed is not None and dest.exists():
+            content = dest.read_bytes()
+            require(hashlib.sha256(content).hexdigest() == deployed[f]
+                    or (exists and content == saved.read_bytes()),
+                    f"Preserve later edit at {dest}. Move it aside before retrying rollback.")
     for f, exists in managed.items():
         if exists:
             copy(backup/f, cfg/f)
@@ -269,6 +295,8 @@ if __name__ == "__main__":
         rollback()
     else:
         path = invocation_dir / args.monitors if args.monitors else None
+        if args.legacy and args.guided is not None:
+            parser.error("--guided and --legacy cannot be combined")
         if args.legacy:
             with_layout(validate if args.command == "validate" else deploy, path)
         else:

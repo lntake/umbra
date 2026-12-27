@@ -30,9 +30,15 @@ Setting up a second desktop usually means choosing between copying a pile of mac
 
 Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer upgrades packages and offers a greeter. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
 
-The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity, SSH and LocalSend. We strongly recommend Umbriel Settings for monitor setup and Umbriel Keybinds for searching your shortcuts. Umbra enables scanning of included shortcut files. Orbit display recovery has been tested on a three-monitor CachyOS workstation.
+The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity and LocalSend. We strongly recommend Umbriel Settings for monitor setup and Umbriel Keybinds for searching your shortcuts. Umbra enables scanning of included shortcut files. Orbit display recovery has been tested on a three-monitor CachyOS workstation.
 
 Clean profiles start in Dwindle tiling. The first tiled window fills the available space and the next splits it. Cycle layouts with Super+Alt+L on Standard or Super+L on Personal.
+
+## Trust and optional features
+
+Umbra is an experimental hobby project provided as-is, without a support commitment. Community plugins run as your account, can access files and the network, and may change after review. Use them at your discretion. Umbra offers no warranty or support for third-party plugins. Skip them for a native bar.
+
+LocalSend opens a network listener. Review your firewall before enabling it. SSH and firewall setup are left to you. Automatic greeter matching allows appearance updates from your active local account without another prompt. The login wallpaper is public and authentication stays enabled. See [installation and recovery](docs/fresh-install.md) and [optional machine-wide browser colour](docs/helium.md).
 
 ## Arrange your monitors
 

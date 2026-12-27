@@ -15,6 +15,11 @@ class Community(unittest.TestCase):
         test "${packages[*]}" = "python-tomlkit libnotify"
         """
         subprocess.run(['bash','-c',script],cwd=root,check=True)
+    def test_no_ssh_provisioning(self):
+        for name in ('install.sh','community.sh','docs/arch-packages.txt','session.py'):
+            self.assertNotRegex((root/name).read_text().lower(), r'openssh|sshd|ssh.launcher')
+        self.assertNotIn('ssh',g['PLUGINS'])
+
     def test_combinations(self):
         for bits in itertools.product([False,True],repeat=len(g["PLUGINS"])):
             names=[k for k,on in zip(g['PLUGINS'],bits) if on]
@@ -45,7 +50,7 @@ class Community(unittest.TestCase):
             if 'send' in names:
                 self.assertEqual(d['plugin_settings']['0rgl/localsend-plus'],dict(visibility='hidden',auto_accept='off'))
     def test_invalid(self):
-        for bad in ['cat,cat','', 'cat,other','none,cat','../cat']:
+        for bad in ['ssh','cat,cat','', 'cat,other','none,cat','../cat']:
             self.assertRaises(SystemExit,g['widget_names'],bad)
     def test_none(self):
         self.assertEqual(g['widget_names']('none'),[])

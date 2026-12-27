@@ -2,12 +2,16 @@ function fav --description 'Toggle current Orbit wallpaper favourite'
     python -c '
 import json
 import subprocess
+import shutil
 import sys
 import os
 from pathlib import Path
 
 home = Path.home()
-favorites = home / "Projects/umbra/orbit/favorites.txt"
+directory = Path(os.environ.get("UMBRA_ORBIT_DIR") or home / ".local/libexec/umbra-legacy-orbit")
+if not directory.is_dir():
+    sys.exit("Activate legacy Orbit or set UMBRA_ORBIT_DIR to the checkout orbit directory")
+favorites = directory / "favorites.txt"
 ctl = home / ".local/bin/orbit-wallpaper-control"
 
 status = json.loads(subprocess.check_output(
@@ -46,10 +50,11 @@ os.replace(temporary, favorites)
 print(message)
 print(f"Total favourites: {len(entries)}")
 
-subprocess.run([
-    "notify-send", "-a", "Umbra",
-    "-i", "starred", "-t", "2500",
-    "Wallpaper favourites", message
-])
+if shutil.which("notify-send"):
+    subprocess.run([
+        "notify-send", "-a", "Umbra",
+        "-i", "starred", "-t", "2500",
+        "Wallpaper favourites", message
+    ])
 ' $argv
 end

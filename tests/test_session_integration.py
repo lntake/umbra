@@ -5,6 +5,23 @@ R=Path(__file__).resolve().parents[1]
 orbit=runpy.run_path(str(R/'orbit/session_orbit.py'))
 slots=runpy.run_path(str(R/'session_slots.py'))['slots']
 class Tests(unittest.TestCase):
+    def test_no_wave_skips_private_build(self):
+        with tempfile.TemporaryDirectory() as h,patch('builtins.input',side_effect=AssertionError):
+            fn=runpy.run_path(str(R/'session.py'))['choose_orbit']
+            fn.__globals__['H']=Path(h)
+            self.assertFalse(fn())
+
+    def test_media_without_visualizer(self):
+        media=runpy.run_path(str(R/'session_appearance.py'))['media']
+        guided=runpy.run_path(str(R/'guided.py'))
+        current=tomllib.loads(guided['bar']([]))
+        host={'bar':{'default':{'start':[],'center':[],'end':['media','tray']}},
+              'widget':{'media':{'hide_artist':True}}}
+        changes=media(host,current)
+        self.assertTrue(changes['widget.media.hide_artist'])
+        self.assertEqual(changes['bar.default.end'][:2],['media','tray'])
+        self.assertNotIn('audio_visualizer',changes['bar.default.end'])
+
     def test_rows(self):
         g={'a':(-2560,0,2560,1440),'b':(0,0,3440,1440),'c':(0,-1440,3440,1440)}
         p=orbit['row_plan'](g)
@@ -50,6 +67,8 @@ class Tests(unittest.TestCase):
             s.update(L=h/'launcher',D=h/'entry')
             u=s['U'];u.mkdir()
             (u/'config.toml').write_text('[include]\nfiles=["outputs.toml","bindings.toml"]\n[general]\nautostart=["noctalia"]\n')
+            with (u/'config.toml').open('a') as f:
+                f.write('[input.cursor] # existing theme\nsize = 24\n[input.focus]\n')
             (u/'outputs.toml').write_text('[output.fake]')
             (u/'bindings.toml').write_text('[keybinds]')
             if extra is not None:
@@ -104,6 +123,8 @@ class Tests(unittest.TestCase):
                         self.assertEqual(config['layout']['mode'],'dwindle')
                     else:
                         self.assertNotIn('layout',config)
+                        self.assertEqual(config['input']['cursor'],{'size':24,'follows_focus':True})
+                        self.assertEqual(config['input']['focus']['follows_mouse'],'sloppy')
                     if animated:
                         c=s['P']/'config/umbriel'
                         self.assertIn('session_orbit.py login',(c/'config.toml').read_text())

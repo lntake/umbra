@@ -134,6 +134,17 @@ d.portable('deploy', None, None)
         (self.repo/"umbriel/portable/bindings/standard.toml").unlink()
         self.cli("validate", fail=True)
 
+    def test_rollback_preflights_later_edits(self):
+        self.cli("deploy")
+        keys = self.cfg/"bindings/standard.toml"
+        self.main.write_text("# user edit")
+        self.assertIn("Preserve later edit", self.cli("rollback", fail=True))
+        self.assertTrue(keys.is_file())
+        self.assertEqual(self.main.read_text(), "# user edit")
+        self.main.rename(self.home/"saved")
+        self.cli("rollback")
+        self.assertFalse(keys.exists())
+
     def test_failures(self):
         self.cfg.mkdir(parents=True)
         self.layout.write_text("[output.DP-1]")

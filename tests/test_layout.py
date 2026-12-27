@@ -48,6 +48,23 @@ class Layout(unittest.TestCase):
                 return fn()
             self.api["with_layout"](fn, profile)
 
+    def test_automatic_layout_preserves_private_file(self):
+        (self.root/self.output).write_text('# automatic')
+        dest = self.cfg/self.output
+        dest.parent.mkdir(parents=True)
+        dest.write_text(self.profile.read_text())
+        inode = dest.stat().st_ino
+        self.invoke("deploy")
+        self.assertEqual(dest.stat().st_ino, inode)
+        self.assertEqual(dest.read_text(), self.profile.read_text())
+        self.assertIn(self.profile.read_text(), self.checked)
+
+    def test_automatic_layout_redeploy(self):
+        (self.root/self.output).write_text('# automatic')
+        self.invoke("deploy")
+        self.invoke("deploy")
+        self.assertEqual((self.cfg/self.output).read_text(), '# automatic')
+
     def test_validate(self):
         self.invoke("validate")
         self.invoke("validate", self.profile)

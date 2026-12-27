@@ -1,4 +1,4 @@
-for pkg in (cat packages.txt) pipewire wireplumber pipewire-pulse mesa vulkan-icd-loader
+for pkg in (cat (dirname (status filename))/packages.txt) pipewire wireplumber pipewire-pulse mesa vulkan-icd-loader
     pacman -Q $pkg 2>/dev/null; or echo "CHECK $pkg"
 end
 ls /usr/share/wayland-sessions/

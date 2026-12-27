@@ -23,6 +23,26 @@ class Animation(unittest.TestCase):
         self.shader = 'wave.frag'
         self.png('blue')
 
+    def test_legacy_selection(self):
+        self.g.update(portable_outputs=lambda: ['A', 'B'], cfg=self.g['home']/'.config')
+        layout=self.g['cfg']/'umbriel/outputs.toml'
+        layout.parent.mkdir(parents=True)
+        layout.write_text('[general]\nxwayland_primary_output="B"')
+        with patch.dict(os.environ, UMBRA_ORBIT_OUTPUT=''):
+            self.assertEqual(self.g['legacy_image']().name, 'B.png')
+            os.environ['UMBRA_ORBIT_OUTPUT']='A'
+            self.assertEqual(self.g['legacy_image']().name, 'A.png')
+            self.g['portable_outputs']=lambda: ['B']
+            self.assertEqual(self.g['legacy_image']().name, 'B.png')
+
+    def test_legacy_links(self):
+        self.g.update(cfg=self.g['home']/'.config',run=Mock(),sp=Mock())
+        self.g['activate']()
+        self.g['activate']()
+        self.assertEqual(self.g['legacy_dir'].resolve(), self.g['base'])
+        self.g['detach']()
+        self.assertFalse(self.g['legacy_dir'].is_symlink())
+
     def png(self, color):
         p = self.g['state'] / 'image.png'
         Image.new('RGB', (32, 32), color).save(p)

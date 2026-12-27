@@ -12,7 +12,6 @@ WIDGETS = {
     'send': '0rgl/localsend-plus:widget',
 }
 PLUGINS = {key: entry.split(':')[0] for key, entry in WIDGETS.items()}
-PLUGINS['ssh'] = 'cleboost/ssh-launcher'
 
 def widget_names(choice):
     names = [] if choice == 'none' else choice.split(',')
@@ -130,6 +129,7 @@ wallpaper_scheme = "m3-content"
     keys.write_text('\n'.join(rows)+'\n')
     orbit_keys = 'umbriel/bindings/orbit.toml'
     if orbit == 'no':
+        main.write_text(main.read_text().replace('"bindings/orbit.toml", ', ''))
         del selected[orbit_keys]
         (stage/orbit_keys).unlink()
     else:
