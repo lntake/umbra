@@ -17,6 +17,24 @@ class WallpaperRead(unittest.TestCase):
         self.timeout = sp.TimeoutExpired(self.cmd,5)
         self.call = self.enterContext(patch('subprocess.check_output'))
         self.sleep = self.enterContext(patch('time.sleep'))
+    def test_readiness_probe(self):
+        import io
+        g = self.run_cmd.__globals__
+        self.call.side_effect = [type(self.busy)(1,self.cmd,stderr='error: noctalia is not running'),
+                                 self.busy,self.timeout,'false']
+        with patch('sys.stderr',new_callable=io.StringIO) as errors:
+            g['login_wait'](g['shell_ready'],'Noctalia IPC')
+            self.assertEqual(errors.getvalue(),'')
+        self.assertEqual(self.sleep.call_count,3)
+        self.assertEqual(self.call.call_args.kwargs['stderr'],g['sp'].PIPE)
+
+    def test_probe_reports_permanent_error(self):
+        g = self.run_cmd.__globals__
+        self.call.side_effect=type(self.busy)(1,self.cmd,stderr='unknown config key')
+        with self.assertRaisesRegex(RuntimeError,'unknown config key'):
+            g['login_wait'](g['shell_ready'],'Noctalia IPC', seconds=0)
+        self.sleep.assert_not_called()
+
     def test_first_login_recovers(self):
         self.call.side_effect = [self.busy,self.timeout,'image.png\n']
         self.assertEqual(self.run_cmd(*self.cmd),'image.png')
@@ -44,7 +62,7 @@ class Login(unittest.TestCase):
                                             'orbit/portal.py'))['login']
         self.g = self.login.__globals__
         self.calls = []
-        self.g.update(session=lambda: True, legacy_watcher_inactive=lambda: True,
+        self.g.update(shell_ready=lambda: True, session=lambda: True, legacy_watcher_inactive=lambda: True,
                       layer=lambda: False, set_layer=self.calls.append, run=self.command,
                       api=lambda *args: dict(renderer=dict(state='active'), animation='normal',
                           readiness='ready', outputs=dict(active_surfaces=1, count=1)))
@@ -87,7 +105,7 @@ class Login(unittest.TestCase):
     def test_shell_delay(self):
         self.g['time'] = Mock()
         self.g['time'].monotonic.return_value = 0
-        self.g['layer'] = Mock(side_effect=[RuntimeError(), False, False])
+        self.g['shell_ready'] = Mock(side_effect=[False, True])
         self.login()
         self.g['time'].sleep.assert_called_once()
 

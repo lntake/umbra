@@ -19,7 +19,7 @@ choose_widgets() {
         'cat|Cat • animated CPU indicator using a bundled font' \
         'todo|To Do • local task list and reminders, reads and writes a JSON file' \
         'notes|Sticky Notes • local notes, background service and clickable web links' \
-        'send|LocalSend Plus • installs Rust build tools and builds a network file transfer helper after login. Starts hidden with manual approval. A LAN listener may still be reachable. Review firewall rules and avoid untrusted networks'
+        'send|LocalSend Plus • builds a network file transfer helper after login. Allow several minutes of CPU and memory use for the first Rust build. Starts hidden with manual approval. A LAN listener may still be reachable. Review firewall rules and avoid untrusted networks'
     do
         key=${item%%|*}
         description=${item#*|}

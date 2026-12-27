@@ -34,6 +34,31 @@ class FirstLogin(unittest.TestCase):
     def test_build(self):
         f.build()
         self.assertEqual(self.run_cmd.call_args.args[0][-1],str(self.src/'update.sh'))
+    def test_notification_failure_does_not_abort_setup(self):
+        self.run_cmd.side_effect=[f.sp.TimeoutExpired('noctalia',3),None,FileNotFoundError()]
+        f.setup()
+        self.assertEqual(self.run_cmd.call_args_list[1].args[0][-1],str(self.src/'update.sh'))
+        self.assertIn('ready',self.run_cmd.call_args.args[0][-1])
+
+    def test_failed_build_preserves_error(self):
+        self.run_cmd.side_effect=[None,f.sp.CalledProcessError(1,'systemd-run'),None]
+        self.assertRaises(f.sp.CalledProcessError,f.setup)
+        self.assertIn('incomplete',self.run_cmd.call_args.args[0][-1])
+
+    def test_changed_privacy_during_build(self):
+        with patch.object(f,'privacy',side_effect=[True,True,True,False]):
+            self.assertRaisesRegex(SystemExit,'settings changed',f.setup)
+        self.assertIn('incomplete',self.run_cmd.call_args.args[0][-1])
+
+    def test_verification_during_setup(self):
+        with patch.object(f,'values',return_value=[f.plugin]), \
+             patch.object(f,'daemon',side_effect=[False, True]), \
+             patch.object(f,'setup_active',return_value=True), \
+             patch('sys.stdout',new_callable=io.StringIO) as output:
+            f.verify({},[f.plugin])
+            self.assertIn('still running',output.getvalue())
+            self.assertIn('PASS session',output.getvalue())
+
     def test_changed(self):
         (self.src/'update.sh').write_text('exit 1')
         self.assertRaises(SystemExit,f.build)

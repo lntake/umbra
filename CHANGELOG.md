@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Explain first-login widget delays and show LocalSend build and verification progress. Keep transient Noctalia readiness failures quiet during Orbit startup and report persistent errors.
 - Keep Enable first and Skip second for all fresh-install plugin prompts. Enter retains the recommended defaults.
 - Remove SSH provisioning and SSH Launcher selection. Preserve existing SSH access. Explain plugin, LocalSend and greeter permissions.
 - Use automatic legacy display placement, preserve private layouts and resolve Orbit through a per-user link. Existing legacy users should read the migration notes in docs/portable-deployment.md before upgrading.

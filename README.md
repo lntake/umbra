@@ -65,6 +65,7 @@ Use a disposable Arch VM for the first trial. Take a snapshot before changing pa
 ```sh
 git clone https://github.com/lntake/umbra.git
 cd umbra
+git --no-pager log -1 --oneline
 bash install.sh --plan
 ```
 

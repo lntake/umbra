@@ -538,14 +538,16 @@ def legacy_watcher_inactive():
 
 def login_wait(probe, description, seconds=30):
     deadline = time.monotonic() + seconds
+    last_error = None
     while True:
         try:
             if probe():
                 return
-        except (OSError, ValueError, RuntimeError, sp.SubprocessError):
-            pass
+        except (OSError, ValueError, RuntimeError, sp.SubprocessError) as error:
+            last_error = error
         if time.monotonic() >= deadline:
-            raise RuntimeError('Timed out waiting for ' + description)
+            detail = f' ({last_error})' if last_error else ''
+            raise RuntimeError('Timed out waiting for ' + description + detail)
         time.sleep(0.5)
 
 
@@ -604,12 +606,27 @@ def power():
             resume_auto()
 
 
+def shell_ready():
+    # Probe only the read needed for login. Keep normal commands and writes unchanged.
+    try:
+        value = sp.check_output(['noctalia', 'msg', 'config-get', 'wallpaper.enabled'],
+                                stderr=sp.PIPE, text=True, timeout=3).strip()
+    except sp.CalledProcessError as error:
+        reason = (error.stderr or '').strip()
+        if 'noctalia is not running' in reason or 'Resource temporarily unavailable' in reason:
+            return False
+        raise RuntimeError('Noctalia login probe failed: ' + (reason or str(error))) from error
+    if value not in ('true', 'false'):
+        raise RuntimeError('Unexpected Noctalia wallpaper.enabled response: ' + repr(value))
+    return True
+
+
 def login():
     require(session(), 'Run in Umbriel')
     require(legacy_watcher_inactive(), 'Legacy watcher active')
     login_wait(lambda: run('systemctl', '--user', 'is-active',
                            'umbriel-session.target') == 'active', 'Umbriel session')
-    login_wait(lambda: isinstance(layer(), bool), 'Noctalia IPC')
+    login_wait(shell_ready, 'Noctalia IPC (config-get wallpaper.enabled)')
     with lock('cycle.lock', wait=True):
         current = profile()
         if current == 'power-saver' and not static_record.exists() and service_state() == 'active':

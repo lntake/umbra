@@ -57,7 +57,27 @@ def daemon():
                        [(b'--auto-accept',b'off'),(b'--visibility',b'hidden')])
     return False
 
+unit = 'umbra-localsend-setup.service'
+progress = 'journalctl --user -b -u ' + unit
+
+def notify(message):
+    # A missing IPC endpoint must never abort setup or obscure the original error.
+    print(message, flush=True)
+    try:
+        sp.run(['noctalia', 'msg', 'notification-show', 'Umbra · LocalSend', message],
+               check=True, timeout=3, capture_output=True)
+    except (OSError, sp.SubprocessError):
+        print('Desktop notification unavailable. Continuing in the journal.', flush=True)
+
+def setup_active():
+    try:
+        return sp.run(['systemctl', '--user', 'is-active', '--quiet', unit],
+                      timeout=3, capture_output=True).returncode == 0
+    except (OSError, sp.SubprocessError):
+        return False
+
 def build():
+    print('Waiting for first login and LocalSend hidden/manual settings (up to 15 minutes).', flush=True)
     wait(privacy, 900, 'Hidden/manual settings pending. Build skipped.')
     roots = list((state/'plugins/materialized').glob('*/localsend-plus/plugin.toml'))
     if len(roots) != 1:
@@ -69,10 +89,25 @@ def build():
         raise SystemExit('LocalSend source or settings changed. Review before building.')
     if (home/'.cargo/bin/localsend-controller').exists():
         raise SystemExit('Existing controller preserved')
+    notify('Building the controller in the background. This can take several minutes. Stay signed in and keep using the desktop.')
+    if not privacy():
+        raise SystemExit('LocalSend settings changed before compilation. Build skipped.')
+    started = time.monotonic()
     sp.run(['systemd-run','--user','--wait','--pipe','--collect','--setenv=CARGO_BUILD_JOBS=2',
             '/usr/bin/sh',str(src/'update.sh')],check=True)
+    print(f'Build finished in {time.monotonic()-started:.1f}s. Checking controller startup.', flush=True)
     wait(daemon,60,'Controller startup unconfirmed')
+    if not privacy():
+        raise SystemExit('LocalSend settings changed during setup. Check visibility and automatic acceptance.')
     print('PASS LocalSend controller hidden, automatic acceptance off')
+
+def setup():
+    try:
+        build()
+    except (OSError, ValueError, SystemExit, sp.SubprocessError):
+        notify('Setup incomplete. Check ' + progress)
+        raise
+    notify('Controller ready. Visibility is hidden and automatic acceptance is off.')
 
 def values(key):
     raw = sp.check_output(['noctalia','msg','config-get',key],text=True,timeout=10).strip()
@@ -105,7 +140,10 @@ def verify(config, enabled):
             raise SystemExit('Missing plugins '+str(sorted(missing)))
         print('Enabled',enabled)
     if plugin in enabled:
-        wait(lambda: privacy() and daemon(), 30, 'LocalSend hidden/manual startup unconfirmed')
+        if not (privacy() and daemon()) and setup_active():
+            print('LocalSend setup is still running. Follow progress with ' + progress + ' -f', flush=True)
+        wait(lambda: privacy() and daemon(), 30,
+             'LocalSend startup unconfirmed. Check ' + progress + ' and rerun verification after setup.')
     print('PASS session configuration')
 
 if __name__ == '__main__':
@@ -113,7 +151,7 @@ if __name__ == '__main__':
     config = tomllib.loads(path.read_text()) if path.exists() else {}
     enabled = config.get('plugins',{}).get('enabled',[])
     if sys.argv[1:] == ['--build'] and plugin in enabled:
-        build()
+        setup()
     elif len(sys.argv) == 1:
         if not path.is_file():
             raise SystemExit('No guided bar configuration to verify. Minimal uses the native bar.')
