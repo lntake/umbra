@@ -1,6 +1,6 @@
 # Optional bar widgets
 
-During a fresh Recommended or Personal install, choose Skip or Enable for each widget. We strongly recommend Umbriel Settings and Umbriel Keybinds. Enter enables each in its own prompt, then skips the remaining widgets. Minimal keeps its native bar. Each plugin runs third-party code as your user. The built-in community source supplies its current revision. The versions below identify the source samples inspected for this trial. They are not version pins. Updates follow your Noctalia settings.
+During a fresh Recommended or Personal install, press **1 to enable** or **2 to skip** at every plugin prompt. We strongly recommend Umbriel Settings and Umbriel Keybinds. Enter enables each in its own prompt, then skips the remaining widgets. Minimal keeps its native bar. Each plugin runs third-party code as your user. The built-in community source supplies its current revision. The versions below identify the source samples inspected for this trial. They are not version pins. Updates follow your Noctalia settings.
 
 | Plugin | Reviewed version | What it does |
 | --- | --- | --- |

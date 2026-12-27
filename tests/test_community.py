@@ -4,17 +4,32 @@ root=Path(__file__).resolve().parents[1]
 g=runpy.run_path(str(root/'guided.py'))
 
 class Community(unittest.TestCase):
-    def test_recommended_prompts(self):
-        script="""
+    def test_plugin_choices(self):
+        # Exercise the installer's actual menu without running its setup steps.
+        installer = (root/'install.sh').read_text()
+        start = installer.index('choose() {')
+        menu = installer[start:installer.index('\n}', start)+2]
+        script = menu + """
         set -eu
         source ./community.sh
         packages=()
-        choose() { echo "$2"; }
+        orbit=no
         choose_widgets
-        test "$widgets" = settings,keys
-        test "${packages[*]}" = "python-tomlkit libnotify"
+        echo "Packages: ${packages[*]}"
         """
-        subprocess.run(['bash','-c',script],cwd=root,check=True)
+        for answer, selected, packages in [
+            ('1', 'settings,keys,cat,todo,notes,send',
+             'python-tomlkit libnotify rust zenity wl-clipboard gcc make pkgconf'),
+            ('2', 'none', ''),
+            ('', 'settings,keys', 'python-tomlkit libnotify'),
+        ]:
+            with self.subTest(answer=answer):
+                result = subprocess.run(['bash','-c',script], cwd=root, check=True,
+                                        input=(answer+'\n')*6, text=True, capture_output=True)
+                self.assertEqual(result.stderr.count('  1  Enable\n  2  Skip\n'), 6)
+                self.assertEqual(result.stdout.splitlines()[-2:],
+                                 ['Community selection: '+selected, 'Packages: '+packages])
+
     def test_no_ssh_provisioning(self):
         for name in ('install.sh','community.sh','docs/arch-packages.txt','session.py'):
             self.assertNotRegex((root/name).read_text().lower(), r'openssh|sshd|ssh.launcher')
