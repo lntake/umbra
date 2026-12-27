@@ -45,6 +45,16 @@ After signing in, check the selected terminal, browser and keyboard layout. Chec
 
 ## First sign-in
 
+Community widgets need network access and can appear together after a delay.
+Keep using the desktop while they download. If you chose LocalSend Plus,
+stay signed in during the first Rust build. On a four-vCPU test VM the
+build took about three minutes and peaked at 1.7 GiB. Actual times vary.
+Noctalia notifications are best effort. Follow the setup journal with
+`journalctl --user -b -fu umbra-localsend-setup.service`. Ctrl+C stops
+following the journal and leaves setup running. A completed transient unit
+can disappear from systemctl. See [verification](community.md#localsend-on-first-login).
+
+
 Umbra applies its theme after the first desktop sign-in. Both modes request a static wallpaper, palette and display layout for the next login. These are visible to other users. The lock screen inherits the desktop wallpaper independently and does not capture windows. A dark purple background is used until Orbit supplies a validated snapshot, or permanently for static installations unless changed.
 
 1. Match desktop automatically (recommended). After the initial request, Noctalia 5.8 handles subsequent wallpaper, colour, mode and font changes using shell.greeter_sync.auto_sync. The installer enables the packaged Noctalia Greeter appearance-only rule for the installing account. This is persistent and permits programs in that active local session to update the shared greeter appearance without another prompt. It does not enable automatic sign-in.

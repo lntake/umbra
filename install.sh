@@ -279,7 +279,13 @@ umbriel config validate
 if [[ ,$widgets, == *,settings,* ]]; then
     echo 'After login, open Umbriel Settings on the bar and choose Outputs to arrange monitors or change resolution and refresh rate. Use Try before keeping changes.'
 fi
+if [[ $widgets != none ]]; then
+    echo 'First login needs internet access to download community plugins.'
+    echo 'Some widgets may appear together after a delay. You can use the desktop meanwhile.'
+fi
 if [[ ,$widgets, == *,send,* ]]; then
+    echo 'LocalSend builds once in the background. Stay signed in until it finishes.'
+    echo 'Follow progress in a terminal with journalctl --user -b -fu umbra-localsend-setup.service'
     stage='LocalSend first login setup'
     systemd-run --user --collect --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build
 fi

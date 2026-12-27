@@ -213,3 +213,13 @@ Umbra collects choices before Umbriel 1.1 or Noctalia 5.8 starts. Keep
 Noctalia's plugin management and the existing defaults. Only the default
 number varies between prompts. Run `python -IB tests/test_community.py`
 to verify the menu order and selections before deployment.
+
+## First-login diagnostics · 27 December 2026
+
+Umbriel 1.1 owns session startup. Its session target can precede usable Noctalia IPC. Noctalia 5.8 provides notification-show and config-get. Probe wallpaper.enabled read-only with a short timeout within the existing readiness loop. A false value is a valid reply. Keep the existing layer check before changing surfaces. No writes are retried. Test with tests/test_orbit_login.py and tests/test_first_login.py. See community.md for build timing and upstream dependency review.
+
+Orbit v0.2.0 logged the same fallback palette status every five seconds on the VM. The portable drop-in intentionally removes the Hyprland palette path. Do not change colours to silence a status message. The [systemd LogFilterPatterns option](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LogFilterPatterns=) only supports system services. Keep renderer diagnostics intact and request upstream logging on state changes. To inspect genuine errors without changing journal retention, run:
+
+    journalctl --user -b -u orbit-wallpaper-engine.service --no-pager -o cat | grep -Fxv 'palette: following disabled; using configured fallback colours'
+
+For rollback restore the prior checkout revision. New setup messaging applies to new installs. Existing linked portable helpers pick up the prior behavior at next login. No extra persistent units, plugin overrides or dependencies are added.

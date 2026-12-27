@@ -14,7 +14,7 @@ class Animation(unittest.TestCase):
         with patch.dict(os.environ, HOME=tmp.name, XDG_CURRENT_DESKTOP='umbriel'):
             self.mode = runpy.run_path(str(Path(__file__).resolve().parents[1]/'orbit/portal.py'))['animation']
         self.g = self.mode.__globals__
-        self.g.update(fps_notify=Mock(), run=self.run_command, api=self.api, session=lambda: True, time=Mock())
+        self.g.update(shell_ready=lambda: True, fps_notify=Mock(), run=self.run_command, api=self.api, session=lambda: True, time=Mock())
         self.g['time'].monotonic.return_value = 0
         self.active = True
         self.layer = False

@@ -32,8 +32,21 @@ Verify the bar after login and after reboot. Click each selected widget and open
 
 The optional receiver listens on the network. Hidden discovery and manual approval do not block network access. Review your firewall before enabling it, restrict access to trusted networks and disable it on untrusted Wi-Fi. Umbra does not change firewall rules.
 
-The [upstream plugin](https://noctalia.dev/plugins/community/localsend-plus) builds its bundled controller with Cargo's locked dependency set. A [yanked release](https://doc.rust-lang.org/cargo/commands/cargo-yank.html) can remain in that set for several reasons. The recorded warning count alone cannot identify affected packages or establish a security issue. Before release, capture the exact names and versions on a clean build and check advisories and upstream replacements. Keep the existing source digest check.
+The [upstream plugin](https://noctalia.dev/plugins/community/localsend-plus) builds its bundled controller with Cargo's locked dependency set. A [yanked release](https://doc.rust-lang.org/cargo/commands/cargo-yank.html) can remain in that set for several reasons. UmbraLab recorded these yanks with LocalSend Plus 1.5.1 and controller 2.5.1 on 27 December 2026.
+
+| Locked packages | Finding |
+| --- | --- |
+| serde, serde_core and serde_derive 1.0.229 | All three compiled. A Rust compiler compatibility explanation remains unconfirmed by the maintainer. |
+| pin-project-lite 0.2.17 | The [upstream changelog](https://github.com/taiki-e/pin-project-lite/blob/main/CHANGELOG.md) identifies macro correctness issues fixed in 0.2.19. Applicability to this controller has not been established. |
+
+Review an upstream lockfile refresh before release. Verify the new plugin, controller digest, build and transfer behavior together. Do not edit the downloaded lockfile in place or bypass the source check.
 
 Umbriel 1.1 owns session startup. Noctalia 5.8 downloads selected plugins, manages their data and runs the controller. A transient user job waits up to 15 minutes for sign-in and the saved privacy settings before invoking the reviewed controller/update.sh once. There is no permanent Umbra transfer service. The helper uses Cargo and the upstream lockfile, including four yanked dependency versions reported by Cargo on UmbraLab. Review before release. UmbraLab passed all 14 upstream two-daemon tests on loopback. Live LAN exchange remains unverified.
 
-Inspect journalctl --user -u umbra-localsend-setup. If setup timed out before building, sign in and run python -IB first_login.py --build from this checkout. Run python -IB first_login.py to check without building. This checks a guided bar on Recommended or Personal. Minimal has no generated bar and the checker reports that it cannot verify one. Disable the plugin in Noctalia to stop transfers. Package and Cargo files remain. Keep personal installations separate.
+Watch the setup journal with `journalctl --user -b -fu umbra-localsend-setup.service`. It records the wait for private settings, compilation duration and verification result. Noctalia reports build start and success or failure where IPC is available. If verification reports active setup, wait for completion and rerun `python -IB first_login.py`. Never start a second concurrent build. If setup timed out before building, sign in and run python -IB first_login.py --build from this checkout. Run python -IB first_login.py to check without building. This checks a guided bar on Recommended or Personal. Minimal has no generated bar and the checker reports that it cannot verify one. Disable the plugin in Noctalia to stop transfers. Package and Cargo files remain. Keep personal installations separate.
+
+## First-login timing
+
+On UmbraLab the first five manifests appeared within 60 seconds of Orbit login startup. LocalSend's appeared at 81 seconds. The controller build started at 85 seconds and took 172 seconds. The user saw all six widgets at completion. The next login was smooth. These are observations from one VM. File creation does not establish when a widget was drawn.
+
+The builder runs in a separate transient user job. Upstream update.sh requests a LocalSend plugin restart. No evidence establishes that this restarts the entire bar. Avoid forcing a shell restart. For a controlled comparison, use matching fresh snapshots with the same five plugins, adding LocalSend on only one. Compare visible widget times with `noctalia msg plugins list` and the setup journal. Do not infer visual readiness from plugins.enabled alone.
