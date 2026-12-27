@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep Enable first and Skip second for all fresh-install plugin prompts. Enter retains the recommended defaults.
 - Remove SSH provisioning and SSH Launcher selection. Preserve existing SSH access. Explain plugin, LocalSend and greeter permissions.
 - Use automatic legacy display placement, preserve private layouts and resolve Orbit through a per-user link. Existing legacy users should read the migration notes in docs/portable-deployment.md before upgrading.
 - Check installer arguments, numbered profiles, user services and greeter file conflicts before fresh package changes. Cancel the pending theme request if greeter startup fails. Validate guided Noctalia settings and support identical guided redeployment.

@@ -206,3 +206,10 @@ Python 3.11+, Pillow, Bash and Umbriel. See the fresh, alongside, portable
 recovery and power guides for live checks and removal. Retest after any
 launcher, configuration schema, plugin or renderer change. Native validation
 does not exercise login, logout or rendering.
+
+## Fresh plugin prompts
+
+Umbra collects choices before Umbriel 1.1 or Noctalia 5.8 starts. Keep
+Noctalia's plugin management and the existing defaults. Only the default
+number varies between prompts. Run `python -IB tests/test_community.py`
+to verify the menu order and selections before deployment.

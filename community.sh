@@ -3,9 +3,9 @@ choose_widgets() {
     widgets=none
     local item key description consent
     echo 'Optional Noctalia community plugins. Skipping keeps a fully native bar.'
-    echo 'Third-party plugins run as your user and can access files, run commands and use the network.
-    Noctalia fetches current versions, which may differ from reviewed versions.
-    Umbra offers no plugin support or warranty. Enable only plugins you trust at your own risk.'
+    echo 'Third-party plugins run as your user and can access files, run commands and use the network.'
+    echo 'Noctalia fetches current versions, which may differ from reviewed versions.'
+    echo 'Umbra offers no plugin support or warranty. Enable only plugins you trust at your own risk.'
     consent=$(choose 'Umbriel Settings (strongly recommended) • GUI for monitor layout and refresh rates. Can edit compositor and app defaults. Installs python-tomlkit and libnotify.' 1 Enable Skip)
     if [[ $consent == 1 ]]; then
         widgets=settings
@@ -23,8 +23,8 @@ choose_widgets() {
     do
         key=${item%%|*}
         description=${item#*|}
-        consent=$(choose "$description" 1 Skip Enable)
-        if [[ $consent == 2 ]]; then
+        consent=$(choose "$description" 2 Enable Skip)
+        if [[ $consent == 1 ]]; then
             case "$key" in
                 send)
                     packages+=(rust zenity wl-clipboard)
