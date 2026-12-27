@@ -26,7 +26,13 @@ For 30 FPS use python -B orbit/portal.py fps 30 while animated.
 
 Power saver stops rendering with the existing static mechanism. A cold
 saver login validates the selected image without starting the renderer.
-It has no live shader or FPS baseline. Balanced and performance resume only
+It has no live shader or FPS baseline. On a first guided login the native
+surface hook also accepts the initial `color:#241738`. The first return to
+balanced or performance queues snapshot sync before the native surface is
+hidden. Verify the default image with `noctalia msg wallpaper-get` and check
+`umbriel layers` after the first valid PNG. On failure check the journal for
+umbra-orbit-sync.service and retry `python -IB orbit/portal.py sync-portable`
+when the renderer is ready. Balanced and performance resume only
 a power-owned static.json. Manual animation off takes ownership even during
 an automatic pause. Manual on resumes until another saver entry or login.
 Absent profile data preserves static records and uses ordinary login otherwise.
@@ -45,7 +51,6 @@ before removing only that link. Confirm the effective hook is gone.
 If still automatically paused and animation is wanted, use
 python -B orbit/portal.py animation on before reverting the code. Keep
 manual static records. Never delete static.json to force recovery.
-Reverse the patch only after git apply -R --check succeeds.
 
 ## Live power verification — 2026-12-20
 

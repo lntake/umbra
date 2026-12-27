@@ -10,9 +10,12 @@ During a fresh Recommended or Personal install, choose Skip or Enable for each w
 | soul/umbriel-keybinds | 1.7.1 (upstream documentation only) | Click the keyboard to search included bindings. Caches shortcuts locally. |
 | 0rz0rz0rz/umbriel-settings | 0.2.1 | Can edit Umbriel and XDG defaults. Review changes before saving. |
 | 0rgl/localsend-plus | 1.5.1 | Builds the bundled 2.5.1 controller with the upstream locked installer. Starts hidden with automatic acceptance off. |
-| cleboost/ssh-launcher | 1.0.0 | Type /ssh in the launcher. Use trusted aliases and terminal options. Server setup remains independent. |
 
  No user notes, task files or plugin code ship with Umbra.
+
+## Trust and support
+
+These independently maintained plugins can access your files, run programs and communicate over the network as your account. Choose only plugins you trust. Umbra provides the choices for convenience, without support or warranty for third-party code. Fresh installs follow Noctalia's current source. Alongside profiles copy selected local versions. A matching version label alone cannot verify their contents. Existing SSH Launcher installations remain under the user's control.
 
 ## Implementation and checks
 
@@ -27,6 +30,10 @@ Verify the bar after login and after reboot. Click each selected widget and open
 
 ## LocalSend on first login
 
+The optional receiver listens on the network. Hidden discovery and manual approval do not block network access. Review your firewall before enabling it, restrict access to trusted networks and disable it on untrusted Wi-Fi. Umbra does not change firewall rules.
+
+The [upstream plugin](https://noctalia.dev/plugins/community/localsend-plus) builds its bundled controller with Cargo's locked dependency set. A [yanked release](https://doc.rust-lang.org/cargo/commands/cargo-yank.html) can remain in that set for several reasons. The recorded warning count alone cannot identify affected packages or establish a security issue. Before release, capture the exact names and versions on a clean build and check advisories and upstream replacements. Keep the existing source digest check.
+
 Umbriel 1.1 owns session startup. Noctalia 5.8 downloads selected plugins, manages their data and runs the controller. A transient user job waits up to 15 minutes for sign-in and the saved privacy settings before invoking the reviewed controller/update.sh once. There is no permanent Umbra transfer service. The helper uses Cargo and the upstream lockfile, including four yanked dependency versions reported by Cargo on UmbraLab. Review before release. UmbraLab passed all 14 upstream two-daemon tests on loopback. Live LAN exchange remains unverified.
 
-Inspect journalctl --user -u umbra-localsend-setup. If setup timed out before building, sign in and run python -IB first_login.py --build from this checkout. Run python -IB first_login.py to check without building. Disable the plugin in Noctalia to stop transfers. Package and Cargo files remain. Keep personal installations separate.
+Inspect journalctl --user -u umbra-localsend-setup. If setup timed out before building, sign in and run python -IB first_login.py --build from this checkout. Run python -IB first_login.py to check without building. This checks a guided bar on Recommended or Personal. Minimal has no generated bar and the checker reports that it cannot verify one. Disable the plugin in Noctalia to stop transfers. Package and Cargo files remain. Keep personal installations separate.

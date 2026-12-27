@@ -11,13 +11,32 @@ class Guided(unittest.TestCase):
         stub=home/'umbriel'
         stub.write_text('#!/bin/sh\nexit 0\n')
         stub.chmod(0o700)
+        (home/'noctalia').symlink_to(stub)
         env=dict(os.environ, HOME=str(home),PATH=str(home)+':'+os.environ['PATH'],
                  XDG_CONFIG_HOME=str(home/'cfg'),XDG_STATE_HOME=str(home/'state'))
-        for step in ('validate','deploy'):
+        for step in ('validate','deploy','deploy'):
             sp.run(['python','-IB','desktop.py',step,'--preset',preset,'--guided',choices],
                 cwd=root,env=env,check=True)
         self.assertEqual(tomllib.loads((home/'cfg/umbriel/config.toml').read_text())['layout']['mode'],'dwindle')
+        self.assertEqual(len(list((home/'state/umbra-backups').glob('tmp*'))),1)
         return home/'cfg'
+    def test_invalid_shell_stops_before_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            for name,code in [('umbriel',0),('noctalia',1)]:
+                stub=home/name
+                stub.write_text(f'#!/bin/sh\nexit {code}\n')
+                stub.chmod(0o700)
+            env=dict(os.environ, HOME=tmp,PATH=tmp+':'+os.environ['PATH'],
+                     XDG_CONFIG_HOME=str(home/'cfg'),XDG_STATE_HOME=str(home/'state'))
+            result=sp.run(['python','-IB','desktop.py','deploy','--preset','standard',
+                           '--guided','minimal:us:none:no:no'],cwd=root,env=env,
+                          text=True,capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('noctalia',result.stderr)
+            self.assertFalse((home/'cfg').exists())
+            self.assertFalse((home/'state').exists())
+
     def test_personal(self):
         c=self.trial('personal','personal:se:firefox:yes:yes')
         self.assertEqual(tomllib.loads((c/'umbriel/config.toml').read_text())['input']['keyboard']['layout'],'se')
@@ -33,6 +52,7 @@ class Guided(unittest.TestCase):
         c=self.trial('personal','minimal:us:none:no:no')
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
         self.assertFalse((c/'noctalia/96-umbra-desktop.toml').exists())
+        self.assertNotIn('bindings/orbit.toml',(c/'umbriel/config.toml').read_text())
         keys=(c/'umbriel/bindings/personal.toml').read_text()
         self.assertNotIn('xdg-settings',keys)
         self.assertNotIn('ocr',keys)

@@ -9,17 +9,17 @@
 
 "Mod+E" = "spawn luciole # file manager"
 
-"Mod+Alt+Right" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py next # next wallpaper", repeat = false }
+"Mod+Alt+Right" = { action = "spawn python3 $HOME/.local/libexec/umbra-legacy-orbit/portal.py next # next wallpaper", repeat = false }
 
-"Mod+Alt+Left" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py prev # previous wallpaper", repeat = false }
+"Mod+Alt+Left" = { action = "spawn python3 $HOME/.local/libexec/umbra-legacy-orbit/portal.py prev # previous wallpaper", repeat = false }
 
-"Mod+Alt+W" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py random # random wallpaper", repeat = false }
+"Mod+Alt+W" = { action = "spawn python3 $HOME/.local/libexec/umbra-legacy-orbit/portal.py random # random wallpaper", repeat = false }
 
 "Mod+Ctrl+W" = { action = "spawn $HOME/.local/bin/orbit-wallpaper-settings # wallpaper settings", repeat = false }
 
-"Mod+Alt+A" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py animation toggle # toggle wallpaper animation", repeat = false }
+"Mod+Alt+A" = { action = "spawn python3 $HOME/.local/libexec/umbra-legacy-orbit/portal.py animation toggle # toggle wallpaper animation", repeat = false }
 
-"Mod+Ctrl+Alt+A" = { action = "spawn python3 $HOME/Projects/umbra/orbit/portal.py fps cycle # cycle wallpaper FPS", repeat = false }
+"Mod+Ctrl+Alt+A" = { action = "spawn python3 $HOME/.local/libexec/umbra-legacy-orbit/portal.py fps cycle # cycle wallpaper FPS", repeat = false }
 
 "Mod+Ctrl+Alt+W" = { action = "spawn fish -c fav # favourite wallpaper", repeat = false }
 

@@ -24,6 +24,13 @@ class FirstLogin(unittest.TestCase):
         self.enterContext(patch.object(f,'controller_hash',f.digest(self.src)))
         self.run_cmd=self.enterContext(patch.object(f.sp,'run'))
         self.enterContext(patch.object(f,'daemon',return_value=True))
+    def test_missing_configuration_is_not_a_pass(self):
+        result=f.sp.Popen([sys.executable,'-IB',f.__file__],env={'HOME':str(f.home)},
+                          stdout=f.sp.PIPE,stderr=f.sp.PIPE,text=True)
+        output,error=result.communicate(timeout=10)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('No guided bar configuration',error)
+        self.assertNotIn('PASS',output)
     def test_build(self):
         f.build()
         self.assertEqual(self.run_cmd.call_args.args[0][-1],str(self.src/'update.sh'))

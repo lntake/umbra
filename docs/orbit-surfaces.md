@@ -108,4 +108,4 @@ old policy. Remove only the exact opt-in link and reload systemd.
 If a static record was created, resume with animation on when appropriate.
 If Orbit is already mapped and no record exists, restore the previous
 animated global setting with noctalia msg config-set wallpaper.enabled false.
-Recheck animation status and layers. Revert the Git patch only after removal.
+Recheck animation status and layers. Keep the checkout in place while any service links still use it.

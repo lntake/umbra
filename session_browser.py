@@ -34,6 +34,9 @@ def browser_paths(home):
     writer=writers[0]
     prefix=writer.name[:-len(suffix)]
     if not re.fullmatch('[a-zA-Z0-9_-]+',prefix):return missing,missing
+    script=home/'.local/libexec/umbra/helium-browser'
+    if script.is_file():return writer,script
+    # Keep the existing external refresh hook working during migration.
     script=home/'Projects'/(prefix+'-cachyos')/'config'/prefix/'hooks/theme-set.d/helium-browser'
     return writer,script
 W,K=browser_paths(H)

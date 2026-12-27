@@ -45,6 +45,9 @@ def media(host,now):
                 changes['widget.'+target+'.'+k]=v
     mapping={}
     marks={'media','audio_visualizer'}
+    # Stock Noctalia has media but may omit the visualizer entirely.
+    if not any(kind(host,x)=='audio_visualizer' for row in a.values() for x in row):
+        marks.remove('audio_visualizer')
     for t in sorted(marks):
         k,i,x=find(host,a,t)
         _,_,y=find(now,b,t)
@@ -65,7 +68,7 @@ def media(host,now):
                 changes['widget.'+y+'.type']='spacer'
                 copyopts(x,y,('expand','length'))
     for k,row in b.items():
-        b[k]=[x for x in row if x not in marks and x!='umbra_media_gap']
+        b[k]=[x for x in row if x not in ('media','audio_visualizer','umbra_media_gap')]
     for k,row in a.items():
         i=0
         while i<len(row):
@@ -109,7 +112,7 @@ def export(env):
     return tomllib.loads(raw.decode())
 def shell(cn,cu,d,g,selected,inherit,power):
     cfg=cu/'config.toml'
-    src=H/'.config/umbriel/noctalia.toml'
+    src=Path(os.environ.get('XDG_CONFIG_HOME') or H/'.config')/'umbriel/noctalia.toml'
     opt=tomllib.loads(cfg.read_text()).get('include',{}).get('optional',{}).get('files',[])
     if inherit and 'noctalia.toml' in opt and src.is_file():
         theme=tomllib.loads(src.read_text())
@@ -134,7 +137,7 @@ def shell(cn,cu,d,g,selected,inherit,power):
         root=roots[0]
         need(root.resolve()==root and all(not x.is_symlink() and (x.is_file() or x.is_dir()) for x in root.rglob('*')),'Review plugin links')
         meta=tomllib.loads((root/'plugin.toml').read_text())
-        version={'keys':'1.7.1','todo':'1.3.0','cat':'1.4.0','notes':'1.4.1','ssh':'1.0.0','send':'1.5.1','settings':'0.2.1'}[k]
+        version={'keys':'1.7.1','todo':'1.3.0','cat':'1.4.0','notes':'1.4.1','send':'1.5.1','settings':'0.2.1'}[k]
         if meta.get('id')!=ident or meta.get('version')!=version:
             print('Skipped unreviewed version:',ident);continue
         if k=='send':

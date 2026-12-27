@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Remove SSH provisioning and SSH Launcher selection. Preserve existing SSH access. Explain plugin, LocalSend and greeter permissions.
+- Use automatic legacy display placement, preserve private layouts and resolve Orbit through a per-user link. Existing legacy users should read the migration notes in docs/portable-deployment.md before upgrading.
+- Check installer arguments, numbered profiles, user services and greeter file conflicts before fresh package changes. Cancel the pending theme request if greeter startup fails. Validate guided Noctalia settings and support identical guided redeployment.
+- Check new backups for later edits before rollback. Correct private upgrade file records, cursor and media imports, optional Orbit selection and diagnostics.
+- Handle a first login on power saver before Orbit has a PNG. Queue private power changes behind renderer operations.
+- Correct the standalone trial instructions, missing bar verification and optional Fish notification handling.
 - Recommend Umbriel Settings and Keybinds independently. Point shortcut search at the private profile and scan included bindings.
 - Recover private Orbit after monitor rearrangement. Retry a failed animation with a single toggle when power saver is off.
 - Start clean Standard and Personal workspaces in Dwindle tiling. Preserve imported layout choices.
@@ -9,10 +15,10 @@
 - Restore upstream Orbit settings for private sessions, group tray icons and support the native Umbriel Settings widget.
 - Consolidate private colour templates, dock and wheel preferences, optional existing browser policy sync, LocalSend Plus and session Orbit controls.
 - Add a numbered alongside session trial with private Noctalia settings and optional row-based Orbit animation. See docs/session-integration.md.
-- Offer searchable shortcuts, Umbriel Settings, SSH Launcher and optional LocalSend Plus with a hidden receiver. Reorder the bar, compact To Do and add native audio and Bluetooth widgets.
+- Offer searchable shortcuts, Umbriel Settings, and optional LocalSend Plus with a hidden receiver. Reorder the bar, compact To Do and add native audio and Bluetooth widgets.
 - Add a compact bar with date and time and individual opt-in choices for Cat, To Do and Sticky Notes.
 - Use the packaged appearance-only authorization for automatic greeter matching. One-time matching grants no new permission.
-- Offer OpenSSH server setup and theme the lock screen and greeter on guided installs with automatic or one-time matching.
+- Theme the lock screen and greeter on guided installs with automatic or one-time matching.
 - Add a fresh Arch installation trial with preset selection and immediate graphical startup. See [fresh installation](docs/fresh-install.md).
 - Add the portable Orbit renderer drop-in and single-display VM provisioning steps for standalone Orbit v0.2.0.
 - Document the Arch package resolution for both presets and keep the stock session test separate from portable configuration installation.

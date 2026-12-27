@@ -68,11 +68,3 @@ and renderer.env separate. The installer does not consume this inventory.
 For recovery move the new inventory to a private backup location. To
 refresh, capture in an empty private directory, compare and preserve the
 previous copy before replacing it. No desktop rollback is necessary.
-To undo the uncommitted v2 upgrade, check and reverse in order.
-
-```fish
-git apply --reverse --check ~/Downloads/umbra-hardware-v2.patch
-and git apply --reverse ~/Downloads/umbra-hardware-v2.patch
-```
-
-After a dedicated commit use git revert with that commit ID instead.

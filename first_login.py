@@ -115,6 +115,8 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--build'] and plugin in enabled:
         build()
     elif len(sys.argv) == 1:
+        if not path.is_file():
+            raise SystemExit('No guided bar configuration to verify. Minimal uses the native bar.')
         verify(config,enabled)
     else:
         raise SystemExit('LocalSend was not selected or invalid command')

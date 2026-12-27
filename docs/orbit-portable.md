@@ -170,9 +170,7 @@ For a linked trial the next oneshot loads the updated portal automatically.
 Test both directions with journalctl --user -o short-precise -u
 umbra-orbit-sync.service and -u orbit-wallpaper-engine.service. Check
 for an earlier assignment, no duplicate assignment of identical bytes
-and an active path unit. Reverse just this incremental patch with
-git apply -R after checking it with git apply -R --check to restore the
-normal-only guard.
+and an active path unit. Follow the removal steps above to stop automatic sync.
 
 ## Optional Umbriel login trial after fc1a1c0
 
@@ -218,7 +216,7 @@ To undo, enable the static layer with noctalia msg config-set wallpaper.enabled
 true and check visibility with Orbit stopped. Disable the login unit with
 systemctl --user disable --now umbra-orbit-login.service. Stop the sync path
 and service as described above. Restore the selected image if needed.
-Remove the new unit link before reversing the incremental patch.
+Remove the new unit link before moving the checkout.
 
 ### Single-display login verification — 2026-12-20
 

@@ -68,6 +68,18 @@ class Phase(unittest.TestCase):
                 self.assertIs(type(caught.exception),err)
             self.assertFalse(o['F'].exists())
 
+    def test_power_event_waits_and_rechecks_session(self):
+        o=self.worker_env()
+        o.update(check_session=Mock(return_value='15867'),dispatch=Mock())
+        with patch.object(o['sys'],'argv',['worker','power']),patch.object(o['os'],'umask'),patch.object(o['fcntl'],'flock') as lock:
+            o['main']()
+            self.assertEqual(lock.call_args.args[1],o['fcntl'].LOCK_EX)
+            o['dispatch'].assert_called_once_with('power')
+            o['dispatch'].reset_mock()
+            o['check_session'].side_effect=['15867','15867',RuntimeError('Session changed')]
+            self.assertRaisesRegex(RuntimeError,'Session changed',o['main'])
+            o['dispatch'].assert_not_called()
+
     def test_toggle_after_fallback(self):
         o=self.worker_env()
         o.update(options=lambda:dict(manual=False,shader='wave.frag',fps=30),choices=lambda:['wave.frag'],
@@ -155,7 +167,7 @@ class Phase(unittest.TestCase):
         original=runpy.run_path
         def load(f):
             data=original(f)
-            data.update(export=export,available=lambda:True,prepare_native=lambda path,home: (path/'native').mkdir() or True)
+            data.update(export=export,available=lambda:True,prepare_native=lambda path,home: (path/'native').mkdir() or (path/'native/config').write_text('test'))
             return data
         with patch.object(runpy,'run_path',load),patch.object(sp,'run',side_effect=RuntimeError('validation') if fail else None):
             if fail:
@@ -166,6 +178,9 @@ class Phase(unittest.TestCase):
             else:
                 u['update'](d,False)
                 self.assertIn(' settings # Orbit settings',b.read_text())
+                self.assertEqual(json.loads(m.read_text())['files']['config/umbriel/bindings.toml'],
+                                 hashlib.sha256(b.read_bytes()).hexdigest())
+                self.assertIn('orbit/native/config',json.loads(m.read_text())['files'])
                 self.assertIn('helium-browser',browser.read_text())
                 self.assertTrue(export({})['widget']['tray']['drawer'])
     def test_browser(self):
@@ -211,7 +226,7 @@ class Phase(unittest.TestCase):
             self.assertEqual(o['palette'](self.d,['DP-2']),color=='blue')
     def test_plugins(self):
         g=runpy.run_path(str(R/'guided.py'))
-        b=tomllib.loads(g['bar'](['send','keys','todo','notes','ssh','cat']))
+        b=tomllib.loads(g['bar'](['send','keys','todo','notes','cat']))
         self.assertEqual(b['plugin_settings'][g['PLUGINS']['send']],dict(visibility='hidden',auto_accept='off'))
         self.assertIn('umbra_send',b['bar']['default']['start'])
     def test_private_stage_with_plugins(self):

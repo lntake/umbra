@@ -3,9 +3,12 @@ desktop_route() {
     local dir f packages dm
     if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-}${XDG_CURRENT_DESKTOP:-} ||
           -L /etc/systemd/system/display-manager.service || -e /etc/systemd/system/display-manager.service ||
-          -e /etc/greetd/config.toml || -e $HOME/.local/share/umbra-session ]]; then
+          -e /etc/greetd/config.toml || -L /etc/greetd/config.toml ]]; then
         echo alongside; return
     fi
+    for f in "$HOME"/.local/share/umbra{,-[0-9]*}-session; do
+        if [[ -e $f || -L $f ]]; then echo alongside; return; fi
+    done
     for dir in /usr/{local/,}share/{wayland-sessions,xsessions} "${XDG_DATA_HOME:-$HOME/.local/share}"/{wayland-sessions,xsessions}; do
         for f in "$dir"/*.desktop; do
             if [[ -f $f || -L $f ]]; then echo alongside; return; fi

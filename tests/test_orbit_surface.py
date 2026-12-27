@@ -40,6 +40,40 @@ class Native(unittest.TestCase):
             return 'false' if self.file.exists() else 'true'
         return self.fixture.run_command(*args)
 
+    def test_initial_manual_resume_queues_sync_without_hiding_wallpaper(self):
+        self.fixture.layer = True
+        self.fixture.active = False
+        self.fixture.path = 'color:#241738'
+        self.fixture.policy('power-saver')
+        self.g['login']()
+        with patch.dict(self.g,run=unittest.mock.Mock(wraps=self.g['run'])):
+            self.g['animation']('toggle')
+            self.g['run'].assert_any_call('systemctl','--user','start','--no-block','umbra-orbit-sync.service')
+        self.assertTrue(self.g['layer']() and self.fixture.active)
+        self.assertFalse(self.g['static_record'].exists())
+
+    def test_first_login_in_power_saver(self):
+        self.fixture.layer = True
+        self.fixture.active = False
+        self.fixture.path = 'color:#241738'
+        power = self.fixture.policy('power-saver', 'balanced')
+        self.g['login']()
+        self.assertTrue(self.g['auto_static']())
+        self.assertFalse(self.fixture.active)
+        self.fixture.path = 'color:#999999'
+        self.assertRaises(RuntimeError, power)
+        self.assertFalse(self.fixture.active)
+        self.fixture.path = 'color:#241738'
+        self.g['profile'] = lambda: 'balanced'
+        power()
+        self.assertTrue(self.fixture.active)
+        self.assertFalse(self.file.exists())
+        self.assertFalse(self.g['static_record'].exists())
+        self.fixture.png('blue')
+        self.g['run'] = self.command
+        self.g['take_surface']()
+        self.assertTrue(self.file.exists())
+
     def test_roundtrip(self):
         self.g['take_surface']()
         self.assertTrue(self.fixture.layer)
