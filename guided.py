@@ -19,7 +19,17 @@ def widget_names(choice):
         raise SystemExit('Invalid community widget selection')
     return names
 
-LOCKSCREEN = """[lockscreen]
+SHELL_DEFAULTS = """[notification]
+follow_focused_output = true
+
+[osd]
+follow_focused_output = true
+
+[osd.kinds]
+media = false
+media_volume = false
+
+[lockscreen]
 wallpaper = ""
 transition = ["fade"]
 transition_duration = 300.0
@@ -61,7 +71,7 @@ type = "media"
 peek = false
 album_art_only = false
 hide_artist = false
-hide_when_idle = false
+hide_when_idle = true
 max_length = 220
 hide_when_no_media = true
 
@@ -87,6 +97,22 @@ peek = true
         text += '\n[plugin_settings."0rgl/localsend-plus"]\nvisibility = "hidden"\nauto_accept = "off"\n'
     return text
 
+def layout_bindings(text, preset, layout):
+    # Only adjust new templates. Never rewrite an imported key table.
+    if preset == 'personal' and layout == 'us':
+        pairs = (('plus', 'Equal'), ('0', 'Minus'))
+    elif preset == 'standard' and layout == 'se':
+        pairs = (('Equal', 'plus'),)
+    else:
+        return text
+    for prefix in ('Mod+', 'Mod+Ctrl+'):
+        for old, new in pairs:
+            key = f'"{prefix}{old}" = "window-modify-'
+            if text.count(key) != 1 or f'"{prefix}{new}"' in text:
+                raise ValueError('Check resize bindings for '+prefix+new)
+            text = text.replace(key, f'"{prefix}{new}" = "window-modify-')
+    return text
+
 def configure(stage, selected, preset, choices):
     profile, layout, browser, orbit, ocr, *options = choices.split(':')
     mode = options[0] if options else 'no'
@@ -108,7 +134,7 @@ def configure(stage, selected, preset, choices):
         main.write_text(main.read_text().replace(startup, 'autostart = '+json.dumps(['noctalia',helper])))
     auth = 'noctalia/95-umbra-appearance.toml'
     selected[auth] = stage/auth
-    (stage/auth).write_text(LOCKSCREEN + """blurred_desktop = false
+    (stage/auth).write_text(SHELL_DEFAULTS + """blurred_desktop = false
 
 [wallpaper]
 enabled = true
@@ -126,7 +152,7 @@ wallpaper_scheme = "m3-content"
         if profile != 'minimal':
             print('\n[appearance]\nborder_width = 1\ncorner_radius = 10',file=f)
     keys = stage/f'umbriel/bindings/{preset}.toml'
-    rows = keys.read_text().splitlines()
+    rows = layout_bindings(keys.read_text(), preset, layout).splitlines()
     if ocr == 'no':
         rows = [r for r in rows if 'personal.py" ocr' not in r]
     if browser == 'none':

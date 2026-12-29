@@ -22,6 +22,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(changes['bar.default.end'][:2],['media','tray'])
         self.assertNotIn('audio_visualizer',changes['bar.default.end'])
 
+    def test_explicit_media_visibility(self):
+        media=runpy.run_path(str(R/'session_appearance.py'))['media']
+        current=tomllib.loads(runpy.run_path(str(R/'guided.py'))['bar']([]))
+        host={'bar':{'default':{'start':[],'center':[],'end':['media','tray']}},
+              'widget':{'media':{'hide_when_idle':False}}}
+        self.assertIs(media(host,current)['widget.media.hide_when_idle'],False)
+
     def test_rows(self):
         g={'a':(-2560,0,2560,1440),'b':(0,0,3440,1440),'c':(0,-1440,3440,1440)}
         p=orbit['row_plan'](g)
@@ -106,6 +113,8 @@ class Tests(unittest.TestCase):
                     self.assertIn(s['ID']+'-session',s['L'].read_text())
                     self.assertIn('Name=Umbra '+s['ID'][-1],s['D'].read_text())
                     shell=tomllib.loads((s['P']/'config/noctalia/config.toml').read_text())
+                    self.assertIs(shell['notification']['follow_focused_output'],True)
+                    self.assertEqual(shell['osd'],dict(follow_focused_output=True,kinds=dict(media=False,media_volume=False)))
                     self.assertEqual(shell['lockscreen']['transition'],['fade'])
                     self.assertEqual(shell['lockscreen']['transition_duration'],300)
                     self.assertIs(shell['widget']['audio_visualizer']['show_when_idle'],True)

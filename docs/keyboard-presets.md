@@ -31,10 +31,21 @@ Super+Alt+Shift+arrows to move the workspace. Test with adjacent outputs.
 Super+R and Super+Shift+R cycle sizes. Super+Ctrl+wheel zooms.
 
 Standard selects workspace 10 with Super+0. Personal uses Super+Alt+0.
-Both move a window there with Super+Shift+0. Personal uses the Swedish
-unshifted plus and zero keys with Super to increase and decrease primary
-extent by 0.05. Add Ctrl for secondary extent. Check the physical keys
-under the active layout after login. Standard retains Minus and Equal.
+Both move a window there with Super+Shift+0. Choose the keyboard layout
+separately when generating a new profile. US is the default.
+
+| Preset | Layout | Increase | Decrease | Step |
+| --- | --- | --- | --- | --- |
+| Standard | US | Super+Equal | Super+Minus | 0.02 |
+| Standard | Swedish | Super+Plus | Super+Minus | 0.02 |
+| Personal | US | Super+Equal | Super+Minus | 0.05 |
+| Personal | Swedish | Super+Plus | Super+0 | 0.05 |
+
+Add Ctrl for the secondary extent. Wheel zoom and workspace 10 keep
+their preset bindings. Guided setup and new alongside profiles adapt the
+resize keys. Import retains the existing layout and resize shortcuts.
+Raw portable templates still use Standard US and Personal Swedish.
+
 Personal keeps silent transfers but omits numbered column selection,
 direct session exit and app launchers inherited from the earlier workflow.
 The separate Fish fav function
