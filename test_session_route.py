@@ -18,13 +18,25 @@ class Routing(unittest.TestCase):
             self.assertEqual(result.stdout,'' if code else 'started\n')
             self.assertEqual(result.stderr,'diagnostic\n')
 
+    def test_validation_output(self):
+        launcher=(here/'session-launch.sh').read_text()
+        block=launcher[launcher.index('if validation=$('):launcher.index('oldmask=')]
+        for message,code,expected in [('config: ok (/cfg)',0,''),('warning',0,'warning\n'),('bad config',1,'bad config\n')]:
+            script='set -eu\ncfg=/cfg\nprobe() { echo "$1"; return "$2"; }\n'
+            script+=block.replace('/usr/bin/umbriel config validate -c "$cfg"','probe "$1" "$2"')+'echo started'
+            result=subprocess.run(['bash','-c',script,'test',message,str(code)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,code)
+            self.assertEqual(result.stdout,'' if code else 'started\n')
+            self.assertEqual(result.stderr,expected)
+
     def test_previous_launcher(self):
         s=runpy.run_path(str(here/'session.py'))['registered'].__globals__
         s['choose_slot']('Umbra 5','umbra-5')
         launcher=s['artifacts']()[s['L']]
-        old=launcher.replace(b'/session_graph.py" >/dev/null',b'/session_graph.py"')
+        prior=launcher[:launcher.index(b'if validation=$(')]+b'/usr/bin/umbriel config validate -c "$cfg" || exit 1\n'+launcher[launcher.index(b'oldmask='):]
+        old=prior.replace(b'/session_graph.py" >/dev/null',b'/session_graph.py"')
         self.assertNotEqual(old,launcher)
-        for actual,ok in ((launcher,True),(old,True),(old+b'# changed',False)):
+        for actual,ok in ((launcher,True),(prior,True),(old,True),(old+b'# changed',False)):
             s['own']=lambda p,b:b==actual
             self.assertEqual(s['registered'](s['L'],launcher),ok)
 

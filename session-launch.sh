@@ -17,7 +17,14 @@ exec 9>>"$lock"
 for unit in umbra-orbit.service umbra-orbit-login.service umbra-orbit-sync.path orbit-wallpaper-engine.service; do
     if ctl is-active --quiet "$unit"; then exit 1; fi
 done
-/usr/bin/umbriel config validate -c "$cfg" || exit 1
+if validation=$(/usr/bin/umbriel config validate -c "$cfg" 2>&1); then
+    if [[ -n $validation && $validation != "config: ok ($cfg)" ]]; then
+        printf '%s\n' "$validation" >&2
+    fi
+else
+    printf '%s\n' "$validation" >&2
+    exit 1
+fi
 oldmask=$(umask)
 umask 077
 mkdir -p "$(dirname "$drop")"
