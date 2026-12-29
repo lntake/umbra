@@ -89,7 +89,11 @@ choose() {
     shift 2
     printf '%s\n' "$prompt" >&2
     local i=1 item
-    for item in "$@"; do echo "  $i  $item" >&2; ((i+=1)); done
+    for item in "$@"; do
+        if (( i == default )); then item+=" (default)"; fi
+        printf '  %s  %s\n' "$i" "$item" >&2
+        ((i+=1))
+    done
     while true; do
         read -rp "Choice [$default]: " answer || return 1
         answer=${answer:-$default}
@@ -97,8 +101,47 @@ choose() {
         echo 'Choose a listed number.' >&2
     done
 }
+review_install() {
+    local terminal=Kitty keyboard_name=US wallpaper=Static hook='Not offered' recognition='Not offered'
+    local startup='Direct launch, text login at boot' sync='Not offered' key
+    local -a enabled=() skipped=()
+    local -A labels=([settings]='Umbriel Settings' [keys]='Umbriel Keybinds' [cat]=Cat
+                     [todo]='To Do' [notes]='Sticky Notes' [send]='LocalSend Plus')
+    if [[ $preset == personal ]]; then terminal=Alacritty; recognition=$ocr; fi
+    if [[ $layout == se ]]; then keyboard_name=Swedish; fi
+    if [[ $orbit == yes ]]; then wallpaper='Orbit, 30 FPS'; hook=$power; fi
+    if [[ $mode == greeter ]]; then
+        startup='Noctalia Greeter now and at boot'
+        sync='Once, authenticated'
+        if [[ $greeter_theme == auto ]]; then sync='Automatic, persistent appearance permission'; fi
+    fi
+    printf '\n===== Review installation =====\n'
+    printf '%-20s %s\n' Desktop "${profile^}" Shortcuts "${preset^}" Terminal "$terminal" \
+        Keyboard "$keyboard_name" Browser "${browser^}" Wallpaper "$wallpaper" \
+        'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync"
+    if [[ $profile == minimal ]]; then
+        echo 'Community plugins and Orbit were not offered on Minimal.'
+    else
+        for key in settings keys cat todo notes send; do
+            if [[ ,$widgets, == *,"$key",* ]]; then
+                enabled+=("${labels[$key]}")
+            else
+                skipped+=("${labels[$key]}")
+            fi
+        done
+        printf '\nEnabled plugins\n'
+        printf '  %s\n' "${enabled[@]:-None}"
+        printf 'Skipped plugins\n'
+        printf '  %s\n' "${skipped[@]:-None}"
+    fi
+    echo 'Continuing runs a full system upgrade and installs the selected packages.'
+    local reply
+    read -r -p 'Proceed with these settings? [y/N] ' reply || return 1
+    [[ ${reply,,} == y || ${reply,,} == yes ]]
+}
+
 echo 'Umbra • Fresh Arch VM • Full system upgrade using pacman defaults'
-profile=$(choose 'Desktop' 2 'Minimal — base shell' 'Recommended — themed desktop and Orbit' 'Personal — themed desktop, Swedish defaults and OCR')
+profile=$(choose 'Desktop' 2 'Minimal — base shell' 'Recommended — themed desktop and Orbit' 'Personal — themed desktop, Personal shortcuts and Alacritty preselected')
 profiles=(unused minimal recommended personal)
 profile=${profiles[profile]}
 keydefault=1
@@ -107,7 +150,7 @@ k=$(choose 'Shortcuts and terminal' "$keydefault" 'Standard • Kitty' 'Personal
 preset=standard
 if [[ $k == 2 ]]; then preset=personal; fi
 layout=us
-keyboard=$(choose 'Desktop keyboard layout' "$keydefault" 'US' 'Swedish')
+keyboard=$(choose 'Desktop keyboard layout' 1 'US' 'Swedish')
 if [[ $keyboard == 2 ]]; then layout=se; fi
 browserdefault=1
 if command -v helium >/dev/null && [[ -f /usr/share/applications/helium.desktop ]]; then
@@ -132,22 +175,12 @@ if [[ $preset == personal ]]; then
     if [[ $use_ocr == 1 ]]; then ocr=yes; fi
 fi
 choices="$profile:$layout:$browser:$orbit:$ocr"
-echo "Selected $profile / $preset / $layout / $browser / Orbit $orbit / power $power / OCR $ocr"
 mode=greeter
 if [[ $console =~ ^/dev/tty[0-9]+$ && -z ${SSH_CONNECTION:-} ]]; then
     default=1
     if [[ $console == /dev/tty1 ]]; then default=2; fi
-    echo '1  Noctalia Greeter now and at boot (run from tty2 or SSH)'
-    echo '2  Start the desktop now, keep text login at boot'
-    while true; do
-        read -rp "Startup [$default]: " answer
-        answer=${answer:-$default}
-        case $answer in
-            ''|1) break ;;
-            2) mode=direct; break ;;
-            *) echo 'Choose 1 or 2.' ;;
-        esac
-    done
+    startup=$(choose 'Startup' "$default" 'Noctalia Greeter now and at boot (run from tty2 or SSH)' 'Start the desktop now, keep text login at boot')
+    if [[ $startup == 2 ]]; then mode=direct; fi
 else
     echo 'SSH detected. Checking whether the VM console is available for graphical login.'
 fi
@@ -202,6 +235,10 @@ if [[ $profile != minimal ]]; then
         done
         if command -v localsend-controller >/dev/null; then die 'Existing controller preserved.'; fi
     fi
+fi
+if ! review_install; then
+    echo 'Cancelled before package changes.'
+    exit 0
 fi
 choices="$choices:$greeter_theme:$widgets"
 if [[ $browser != none && $browser != helium ]]; then packages+=("$browser"); fi

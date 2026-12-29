@@ -255,3 +255,18 @@ Check silent playback, lock and unlock, and the next normal login.
 Verify automatic propagation after changing the theme. To undo, restore
 the recorded values with config-set and sync from the original desktop
 to replace shared images. Existing profiles are never rewritten by Git.
+
+## Installer review and desktop defaults · 29 December 2026
+
+The UmbraLab trial used Umbriel 1.1.0 and Noctalia 5.8.0. Umbriel owns
+keyboard layout and keysym matching. The shell owns the media widget,
+notification toasts and OSD kinds. See [Umbriel keybinds](https://docs.noctalia.dev/umbriel/keybinds/)
+and the [Noctalia manual](https://docs.noctalia.dev/noctalia/).
+Use native TOML. Umbra adapts only new binding templates and reviews its
+own installer choices. No additional services or dependencies.
+
+Check a fresh default and all-enabled review, cancellation, and both layouts
+with each preset. Pause and resume playback and check focus on two displays
+using new notifications and OSDs. Existing popups stay on their original
+display. To undo, restore the previous settings or the pre-install VM snapshot.
+Changing the checkout does not migrate installed profiles.

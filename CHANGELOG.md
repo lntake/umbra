@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Mark default choices and review fresh installation settings and plugin selections before the download and system upgrade. Require explicit confirmation.
+- Choose US or Swedish independently of shortcuts. Adjust resize keys for the chosen layout in newly generated profiles.
+- Hide idle media while keeping the visualiser visible. Follow focus for notifications and OSDs and disable Now Playing and Media Volume OSDs.
 - Hide only the expected successful Umbriel validation message during alongside login. Keep warnings and failures visible.
 - Quiet successful dependency checks during alongside login. Errors still stop startup. Existing launchers remain valid for verification and removal.
 - Keep the audio visualiser visible when idle and use a 300 ms lock/unlock fade on new guided and alongside profiles. Offer shared Noctalia Greeter sync separately during alongside installation.

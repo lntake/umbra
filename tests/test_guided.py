@@ -37,6 +37,29 @@ class Guided(unittest.TestCase):
             self.assertFalse((home/'cfg').exists())
             self.assertFalse((home/'state').exists())
 
+    def test_layout_matrix(self):
+        for preset in ('standard','personal'):
+            for layout in ('us','se'):
+                with self.subTest(preset=preset,layout=layout):
+                    c=self.trial(preset,f'recommended:{layout}:firefox:no:no')
+                    cfg=tomllib.loads((c/'umbriel/config.toml').read_text())
+                    self.assertEqual(cfg['input']['keyboard']['layout'],layout)
+                    keys=tomllib.loads((c/f'umbriel/bindings/{preset}.toml').read_text())['keybinds']
+                    inc='plus' if layout=='se' else 'Equal'
+                    dec='0' if (preset,layout)==('personal','se') else 'Minus'
+                    step='0.05' if preset=='personal' else '0.02'
+                    for mod,axis in [('Mod+','primary'),('Mod+Ctrl+','secondary')]:
+                        for symbol,sign in [(inc,'+'),(dec,'-')]:
+                            self.assertEqual(keys[mod+symbol],f'window-modify-{axis}-extent {sign}{step}')
+                    self.assertEqual(keys['Mod+Ctrl+WheelUp'],'zoom-in')
+                    self.assertEqual(keys['Mod+Ctrl+WheelDown'],'zoom-out')
+                    workspace='Mod+0' if preset=='standard' else 'Mod+Alt+0'
+                    self.assertEqual(keys[workspace],'workspace-switch --index 10')
+                    self.assertEqual(keys['Mod+Shift+0'],'window-move-to-workspace --index 10')
+                    shell=tomllib.loads((c/'noctalia/95-umbra-appearance.toml').read_text())
+                    self.assertIs(shell['notification']['follow_focused_output'],True)
+                    self.assertEqual(shell['osd'],dict(follow_focused_output=True,kinds=dict(media=False,media_volume=False)))
+
     def test_personal(self):
         c=self.trial('personal','personal:se:firefox:yes:yes')
         self.assertEqual(tomllib.loads((c/'umbriel/config.toml').read_text())['input']['keyboard']['layout'],'se')

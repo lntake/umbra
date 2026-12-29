@@ -26,7 +26,8 @@ class Community(unittest.TestCase):
             with self.subTest(answer=answer):
                 result = subprocess.run(['bash','-c',script], cwd=root, check=True,
                                         input=(answer+'\n')*6, text=True, capture_output=True)
-                self.assertEqual(result.stderr.count('  1  Enable\n  2  Skip\n'), 6)
+                self.assertEqual(result.stderr.count('  1  Enable (default)\n  2  Skip\n'), 2)
+                self.assertEqual(result.stderr.count('  1  Enable\n  2  Skip (default)\n'), 4)
                 self.assertEqual(result.stdout.splitlines()[-2:],
                                  ['Community selection: '+selected, 'Packages: '+packages])
 
@@ -39,8 +40,11 @@ class Community(unittest.TestCase):
         for bits in itertools.product([False,True],repeat=len(g["PLUGINS"])):
             names=[k for k,on in zip(g['PLUGINS'],bits) if on]
             d=tomllib.loads(g['bar'](names))
-            for option in ('peek','album_art_only','hide_artist','hide_when_idle'):
+            for option in ('peek','album_art_only','hide_artist'):
                 self.assertIs(d['widget']['media'][option],False)
+            for option in ('hide_when_idle','hide_when_no_media'):
+                self.assertIs(d['widget']['media'][option],True)
+            self.assertIs(d['widget']['audio_visualizer']['show_when_idle'],True)
             b=d['bar']['default']
             ids=sum([b[k] for k in ('start','center','end')],[])
             self.assertEqual(len(ids),len(set(ids)))

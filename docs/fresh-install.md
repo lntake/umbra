@@ -2,7 +2,7 @@
 
 Run `bash install.sh` as the desktop user on a disposable, freshly installed Arch VM with sudo, Git and working networking. Take a snapshot first. This runs a full pacman upgrade with default package answers. Authentication is still required. Use the manual route in [Arch desktop](arch-desktop.md) for existing desktops or for stock-session testing.
 
-Choose Standard (Kitty) or Personal (Alacritty and Swedish resize bindings). From SSH, leave tty1 at its login prompt. The installer starts Noctalia Greeter on the VM display and enables it for boot. Use the Proxmox console to sign in to Umbriel. A password is required. No desktop appears inside SSH. From tty2 you can also choose direct launch. On tty1 direct launch is the default to avoid stopping your own session. Direct launch retains console login. Run `start-umbriel` after future logins. Community plugins remain separate.
+Choose Standard (Kitty) or Personal (Alacritty). From SSH, leave tty1 at its login prompt. The installer starts Noctalia Greeter on the VM display and enables it for boot. Use the Proxmox console to sign in to Umbriel. A password is required. No desktop appears inside SSH. From tty2 you can also choose direct launch. On tty1 direct launch is the default to avoid stopping your own session. Direct launch retains console login. Run `start-umbriel` after future logins. Community plugins remain separate.
 
 Umbriel 1.1.0 provides start-umbriel and its session entry. Noctalia 5.8 starts from the portable configuration. Noctalia Greeter 1.7.3 supplies noctalia-greeter-session for greetd 0.10.3. The deployment CLI handles configuration only. This wrapper connects package installation, validation and native startup without a new session service. Existing display managers and configured greetd systems are outside its scope.
 
@@ -15,6 +15,17 @@ For manual recovery from SSH after this fresh greeter installation, use the actu
     sudo systemctl start getty@tty1.service
 
 If the original default was multi-user.target, restore it with `sudo systemctl set-default multi-user.target`. See [file recovery](portable-deployment.md#recovery) for user configuration. Restore the VM snapshot for a full reset including packages.
+
+## Review before installation
+
+Each numbered menu marks its default. Check the keyboard layout, terminal,
+startup method, greeter permissions and plugin lists in the final review.
+Enter or N cancels before the Orbit download and full package upgrade.
+Run the installer again to change a choice. Only Y or Yes proceeds.
+
+New notifications and OSDs appear on the focused display. Now Playing and
+Media Volume are off under OSD Kinds. Track notification toasts remain
+independent. Change these settings in Noctalia under Notifications and OSD.
 
 ## Preflight and validation
 
@@ -35,7 +46,7 @@ greeter installer repeatable. A guided static profile omits the Orbit include.
 
 ## Guided desktop trial on UmbraLab
 
-Choose Minimal for the base shell. Recommended and Personal add native bar and dock settings, dark wallpaper colours, and Noctalia templates for the terminal, Luciole and Umbriel. Personal defaults to Swedish and Alacritty. Keyboard layout applies to Umbriel only. The greeter keeps the system layout. Select Firefox, Chromium or neither. Both browser shortcuts use the selected executable. The installer asks xdg-mime to register the browser. OCR is available with Personal shortcuts. No private files or automatic login are included. See [optional community widgets](community.md).
+Choose Minimal for the base shell. Recommended and Personal add native bar and dock settings, dark wallpaper colours, and Noctalia templates for the terminal, Luciole and Umbriel. Personal preselects Alacritty and Personal shortcuts. Both presets offer US (default) or Swedish independently. Keyboard layout applies to Umbriel only. The greeter keeps the system layout. Select Firefox, Chromium or neither. Both browser shortcuts use the selected executable. The installer asks xdg-mime to register the browser. OCR is available with Personal shortcuts. No private files or automatic login are included. See [optional community widgets](community.md).
 
 Select static to keep Noctalia wallpaper handling. Animated mode clones Orbit v0.2.0 at the reviewed commit and uses its standalone installer without starting a renderer over SSH. See docs/orbit-fresh.md for dependencies, version and recovery. The guided trial automates the single-output setup including the native surface hook. Noctalia keeps its wallpaper until the existing sync service can validate the first snapshot. The user login unit starts with Umbriel. Power mode adds the Noctalia profile hook and power-profiles-daemon. No battery thresholds are set. Only wave.frag is bundled, so only settings, animation and FPS controls are installed. No extra shaders are fetched.
 

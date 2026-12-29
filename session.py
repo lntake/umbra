@@ -5,6 +5,7 @@ browser_sync=False
 greeter_sync=False
 inherit=False
 preset="standard"
+keyboard_layout="us"
 H=Path.home()
 R=Path(__file__).resolve().parent
 U=Path(os.environ.get('XDG_CONFIG_HOME') or H/'.config')/'umbriel'
@@ -33,7 +34,8 @@ def build(d):
         ensure('NOCTALIA_STATE_HOME' in text,'Check portable autostart')
         target=f'bindings/{preset}.toml'
         text=text.replace('bindings/standard.toml',target)
-        keys=source('umbriel/portable/'+target).decode()
+        text+='\n[input.keyboard]\nlayout = '+enc(keyboard_layout)+'\n'
+        keys=g['layout_bindings'](source('umbriel/portable/'+target).decode(),preset,keyboard_layout)
         if preset=='personal':
             (cu/'personal.py').write_bytes(source('umbriel/personal.py'))
             keys=keys.replace('${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/personal.py',str(cu/'personal.py'))
@@ -348,7 +350,7 @@ def choose_plugins():
     return selected
 
 def main():
-    global preset,selected,animated,inherit,extras,browser_sync,greeter_sync
+    global keyboard_layout,preset,selected,animated,inherit,extras,browser_sync,greeter_sync
     os.umask(0o077)
     ensure(os.getuid()!=0 and re.fullmatch('/home/[a-zA-Z0-9_-]+',str(H)) and H.stat().st_uid==os.getuid(),'Use a regular desktop account')
     args=sys.argv[1:] or ['install']
@@ -373,6 +375,7 @@ def main():
         inherit=choose_settings()
         if not inherit or not (U/'config.toml').is_file():
             preset='personal' if confirm('Use Personal shortcuts (Alacritty, Super+L for layouts)? No selects Standard (Kitty, Super+Alt+L).') else 'standard'
+            keyboard_layout='se' if confirm('Use Swedish keyboard layout? No selects US.') else 'us'
         selected=choose_plugins()
         if runpy.run_path(str(R/'session_browser.py'))['available']():
             browser_sync=confirm('Sync Helium via existing local browser helper? Affects compatible browsers machine-wide until normal logout.')

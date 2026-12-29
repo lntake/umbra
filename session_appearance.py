@@ -178,7 +178,7 @@ def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
     if not inherit:
         bar+=(Path(__file__).parent/'noctalia/90-launcher.toml').read_text()
     need('umbra_time_gap' in bar,'Expected anchored bar')
-    shell=bar+'\n'+g['LOCKSCREEN']+'[wallpaper]\nenabled = true\n[wallpaper.default]\npath = '+json.dumps(wallpaper)+'''
+    shell=bar+'\n'+g['SHELL_DEFAULTS']+'[wallpaper]\nenabled = true\n[wallpaper.default]\npath = '+json.dumps(wallpaper)+'''
 [theme]
 mode = "dark"
 source = "wallpaper"
