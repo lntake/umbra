@@ -2,6 +2,7 @@
 import runpy,hashlib,json,os,re,shutil,socket,subprocess as sp,sys,tempfile,tomllib
 from pathlib import Path
 browser_sync=False
+greeter_sync=False
 inherit=False
 preset="standard"
 H=Path.home()
@@ -179,7 +180,7 @@ def integrate(d,cu,cn,g):
         text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
         ensure(count==1,'Unknown browser autostart format')
     cfg.write_text(text)
-    runpy.run_path(str(R/'session_appearance.py'))['shell'](cn,cu,d,g,selected,inherit,power)
+    runpy.run_path(str(R/'session_appearance.py'))['shell'](cn,cu,d,g,selected,inherit,power,greeter_sync)
     runpy.run_path(str(R/'session_theme.py'))['stage'](d,R,H,browser_sync)
     for f in cu.rglob('*.toml'):tomllib.loads(f.read_text())
     sp.run(['umbriel','config','validate','-c',cfg],check=True,timeout=20)
@@ -338,7 +339,7 @@ def choose_plugins():
     return selected
 
 def main():
-    global preset,selected,animated,inherit,extras,browser_sync
+    global preset,selected,animated,inherit,extras,browser_sync,greeter_sync
     os.umask(0o077)
     ensure(os.getuid()!=0 and re.fullmatch('/home/[a-zA-Z0-9_-]+',str(H)) and H.stat().st_uid==os.getuid(),'Use a regular desktop account')
     args=sys.argv[1:] or ['install']
@@ -367,6 +368,8 @@ def main():
         if runpy.run_path(str(R/'session_browser.py'))['available']():
             browser_sync=confirm('Sync Helium via existing local browser helper? Affects compatible browsers machine-wide until normal logout.')
         else:print('Skipping Helium. No compatible local browser policy setup.')
+        if shutil.which('noctalia-greeter'):
+            greeter_sync=confirm('Auto-sync this profile to the shared Noctalia Greeter? Wallpaper visible before login. Requires existing sync authorization or authentication.')
         animated=choose_orbit()
         extras=animated and confirm('Copy additional local shaders for cycling?')
         print('No upgrade, package installation or display manager changes.')

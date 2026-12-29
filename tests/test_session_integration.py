@@ -60,6 +60,7 @@ class Tests(unittest.TestCase):
                     f.write_text('Name='+x)
                     previous.append((f,f.read_bytes()))
                 s['browser_sync']=True
+                s['greeter_sync']=True
                 s['extras']=True
                 s['choose_slot'](*slots(h,h))
                 self.assertEqual(s['ID'],'umbra-3')
@@ -105,6 +106,10 @@ class Tests(unittest.TestCase):
                     self.assertIn(s['ID']+'-session',s['L'].read_text())
                     self.assertIn('Name=Umbra '+s['ID'][-1],s['D'].read_text())
                     shell=tomllib.loads((s['P']/'config/noctalia/config.toml').read_text())
+                    self.assertEqual(shell['lockscreen']['transition'],['fade'])
+                    self.assertEqual(shell['lockscreen']['transition_duration'],300)
+                    self.assertIs(shell['widget']['audio_visualizer']['show_when_idle'],True)
+                    self.assertEqual(shell.get('shell',{}).get('greeter_sync'),{'auto_sync':True} if full else None)
                     if extra is False:
                         self.assertEqual(shell['shell']['launcher'],dict(layout='simple',categories=False,compact=True,app_grid=False))
                         cu=s['P']/'config/umbriel'

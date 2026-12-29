@@ -223,3 +223,35 @@ Orbit v0.2.0 logged the same fallback palette status every five seconds on the V
     journalctl --user -b -u orbit-wallpaper-engine.service --no-pager -o cat | grep -Fxv 'palette: following disabled; using configured fallback colours'
 
 For rollback restore the prior checkout revision. New setup messaging applies to new installs. Existing linked portable helpers pick up the prior behavior at next login. No extra persistent units, plugin overrides or dependencies are added.
+
+## Desktop preferences · 29 December 2026
+
+Noctalia 5.8.0 owns the bar, lock effects and appearance sync. Umbriel
+1.1.0 manages the session and outputs and needs no animation changes.
+The live profile had twelve lock effects at 1500 ms and auto-sync off.
+Native greeter sync on 1.7.3 wrote the palette and all three wallpapers.
+Use the same lock defaults in both installers and set idle visibility in
+the shared bar. Imported bars without a visualiser retain their layout.
+
+Alongside installation offers automatic sync when noctalia-greeter is
+available. Default No leaves the shared greeter alone. Yes publishes the
+wallpaper before login on sync and relies on existing authorization.
+No PAM or Polkit changes. Fresh installs retain their once/auto choice.
+
+Existing profiles can use these commands inside the intended session.
+Record previous values with noctalia msg config-get before changing them.
+
+    noctalia msg config-set widget.audio_visualizer.show_when_idle true
+    noctalia msg config-set lockscreen.transition '["fade"]'
+    noctalia msg config-set lockscreen.transition_duration 300
+
+Only for users who want to update the shared greeter, enable automatic
+sync and publish the current appearance once.
+
+    noctalia msg config-set shell.greeter_sync.auto_sync true
+    noctalia msg greeter-sync
+
+Check silent playback, lock and unlock, and the next normal login.
+Verify automatic propagation after changing the theme. To undo, restore
+the recorded values with config-set and sync from the original desktop
+to replace shared images. Existing profiles are never rewritten by Git.

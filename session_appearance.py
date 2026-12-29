@@ -110,7 +110,7 @@ def render(plan):
 def export(env):
     raw=sp.check_output(['noctalia','config','export','full','--credentials','omit'],env=env,timeout=30,stderr=sp.PIPE)
     return tomllib.loads(raw.decode())
-def shell(cn,cu,d,g,selected,inherit,power):
+def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
     cfg=cu/'config.toml'
     src=Path(os.environ.get('XDG_CONFIG_HOME') or H/'.config')/'umbriel/noctalia.toml'
     opt=tomllib.loads(cfg.read_text()).get('include',{}).get('optional',{}).get('files',[])
@@ -178,7 +178,7 @@ def shell(cn,cu,d,g,selected,inherit,power):
     if not inherit:
         bar+=(Path(__file__).parent/'noctalia/90-launcher.toml').read_text()
     need('umbra_time_gap' in bar,'Expected anchored bar')
-    shell=bar+'\n[lockscreen]\nwallpaper = ""\n[wallpaper]\nenabled = true\n[wallpaper.default]\npath = '+json.dumps(wallpaper)+'''
+    shell=bar+'\n'+g['LOCKSCREEN']+'[wallpaper]\nenabled = true\n[wallpaper.default]\npath = '+json.dumps(wallpaper)+'''
 [theme]
 mode = "dark"
 source = "wallpaper"
@@ -192,6 +192,8 @@ auto_update = "none"
 enabled = '''+json.dumps([g['PLUGINS'][k] for k in keys])+'\n'
     if power:
         shell+="\n[hooks]\npower_profile_changed = "+json.dumps('/usr/bin/python -IB '+str(d/'orbit/session_orbit.py')+' power')+"\n"
+    if greeter_sync:
+        shell+="\n[shell.greeter_sync]\nauto_sync = true\n"
     tomllib.loads(shell)
     (cn/'config.toml').write_text(shell)
     env=dict(os.environ,**{'NOCTALIA_'+k.upper()+'_HOME':str(d/k) for k in ('config','state','data')})
