@@ -19,6 +19,12 @@ def widget_names(choice):
         raise SystemExit('Invalid community widget selection')
     return names
 
+LOCKSCREEN = """[lockscreen]
+wallpaper = ""
+transition = ["fade"]
+transition_duration = 300.0
+"""
+
 def bar(names, *, config_path=None):
     left = ['workspaces', 'clipboard']
     left += ['umbra_' + key for key in ('notes','todo','send','keys') if key in names]
@@ -35,6 +41,9 @@ radius = 26
 thickness = 28
 background_opacity = 0.61
 concave_edge_corners = false
+
+[widget.audio_visualizer]
+show_when_idle = true
 
 [widget.umbra_media_gap]
 type = "spacer"
@@ -99,9 +108,7 @@ def configure(stage, selected, preset, choices):
         main.write_text(main.read_text().replace(startup, 'autostart = '+json.dumps(['noctalia',helper])))
     auth = 'noctalia/95-umbra-appearance.toml'
     selected[auth] = stage/auth
-    (stage/auth).write_text("""[lockscreen]
-wallpaper = ""
-blurred_desktop = false
+    (stage/auth).write_text(LOCKSCREEN + """blurred_desktop = false
 
 [wallpaper]
 enabled = true

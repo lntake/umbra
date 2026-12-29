@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep the audio visualiser visible when idle and use a 300 ms lock/unlock fade on new guided and alongside profiles. Offer shared Noctalia Greeter sync separately during alongside installation.
 - Warn before fresh and alongside installs on VMware. Require explicit confirmation and keep planning and recovery available.
 - Explain first-login widget delays and show LocalSend build and verification progress. Keep transient Noctalia readiness failures quiet during Orbit startup and report persistent errors.
 - Keep Enable first and Skip second for all fresh-install plugin prompts. Enter retains the recommended defaults.

@@ -60,10 +60,12 @@ class Guided(unittest.TestCase):
         c=self.trial('standard','minimal:us:none:no:no:once')
         self.assertIn('static-greeter',(c/'umbriel/config.toml').read_text())
         d=tomllib.loads((c/'noctalia/95-umbra-appearance.toml').read_text())
-        self.assertEqual(d['lockscreen'],dict(wallpaper='',blurred_desktop=False))
+        self.assertEqual(d['lockscreen'],dict(wallpaper='',blurred_desktop=False,transition=['fade'],transition_duration=300))
         self.assertEqual(d['wallpaper']['default']['path'],'color:#241738')
     def test_static(self):
         c=self.trial('standard','recommended:us:chromium:no:no')
+        desktop=tomllib.loads((c/'noctalia/96-umbra-desktop.toml').read_text())
+        self.assertIs(desktop['widget']['audio_visualizer']['show_when_idle'],True)
         self.assertNotIn('[plugins]',(c/'noctalia/96-umbra-desktop.toml').read_text())
         self.assertIn('kitty',(c/'noctalia/96-umbra-desktop.toml').read_text())
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
