@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Warn before fresh and alongside installs on VMware. Require explicit confirmation and keep planning and recovery available.
 - Explain first-login widget delays and show LocalSend build and verification progress. Keep transient Noctalia readiness failures quiet during Orbit startup and report persistent errors.
 - Keep Enable first and Skip second for all fresh-install plugin prompts. Enter retains the recommended defaults.
 - Remove SSH provisioning and SSH Launcher selection. Preserve existing SSH access. Explain plugin, LocalSend and greeter permissions.

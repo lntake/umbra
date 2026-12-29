@@ -82,3 +82,9 @@ To also stop future sync requests, turn off Auto-Sync Greeter in Noctalia's Lock
 Umbriel 1.1 session readiness can precede a successful Noctalia 5.8 wallpaper read. The UmbraLab journal showed an initial temporary read error on Virtual-1 followed by successful event-driven syncs. Retry only transient wallpaper queries up to three times. Writes and permanent errors still fail immediately. Check the login unit after reboot as a later path event can succeed independently.
 
 Arch lists python-gobject as optional for power-profiles-daemon. The selected power integration uses powerprofilesctl and therefore requires that binding. Verify with powerprofilesctl get without changing the selected profile.
+
+## VMware guests
+
+On VMware Workstation with 3D acceleration enabled, Noctalia Greeter 1.7.3 presented its first frame, then exited with a DMA-BUF handle close error and a Wayland protocol error. This repeated on Arch Linux 7.3.11 (standard and Zen) and 6.18.71 LTS with Mesa 26.3.3 and wlroots 0.20.3. A software-rendered greeter allowed login on Zen, but the Umbriel 1.1.0 session still had a black screen and no visible Noctalia 5.8.0 bar. A [proposed vmwgfx fix](https://lkml.rescloud.iu.edu/2609.2/05383.html) describes a matching failure. We have not verified the fix on this guest.
+
+For a first trial, QEMU/KVM with VirtIO graphics worked in our Arch VM. If testing VMware, take a snapshot and keep console access. Run `bash install.sh --plan` to preview the route. When `systemd-detect-virt --vm` reports `vmware`, both installation routes require an interactive y or yes. Enter or noninteractive input cancels before installation. This check covers VMware guests regardless of graphics adapter. It leaves rendering settings unchanged and does not block status, verification, Orbit controls or removal.

@@ -60,6 +60,8 @@ Both presets use native TOML. Umbriel places displays automatically unless you k
 
 ## Installation
 
+**VMware guests** may see a black screen at login or after signing in. The installer defaults to cancelling. See [VMware test results](docs/fresh-install.md#vmware-guests).
+
 Use a disposable Arch VM for the first trial. Take a snapshot before changing packages. Keep the checkout for rollback and optional Orbit integration.
 
 ```sh
