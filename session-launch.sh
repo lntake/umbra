@@ -13,7 +13,7 @@ exec 9>>"$lock"
 [[ $(ctl show umbriel.service -p ActiveState --value) =~ ^(inactive|failed)$ ]] || exit 1
 [[ ! -e $drop && ! -L $drop ]] || exit 1
 [[ $(ctl show umbriel.service -p DropInPaths --value) == '' ]] || exit 1
-/usr/bin/python -IS "$HOME/.local/share/umbra-session/session_graph.py"
+/usr/bin/python -IS "$HOME/.local/share/umbra-session/session_graph.py" >/dev/null
 for unit in umbra-orbit.service umbra-orbit-login.service umbra-orbit-sync.path orbit-wallpaper-engine.service; do
     if ctl is-active --quiet "$unit"; then exit 1; fi
 done

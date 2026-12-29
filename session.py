@@ -207,6 +207,11 @@ def ctl(*a):
 def present(p):return os.path.lexists(p)
 def own(p,b):
     return not p.is_symlink() and p.is_file() and p.stat().st_uid==0 and p.read_bytes()==b
+def registered(p,b):
+    if own(p,b):return True
+    # Accept only the exact prior launcher for already registered profiles.
+    quiet=b'/session_graph.py" >/dev/null\n'
+    return p==L and b.count(quiet)==1 and own(p,b.replace(quiet,b'/session_graph.py"\n'))
 def sudo(*args):
     sp.run(['/usr/bin/sudo','--',*args],check=True)
 def register(p,b):
@@ -281,13 +286,13 @@ def uninstall():
     ensure(str(P) not in ctl('show','umbriel.service','-p','ExecStart','--value') or ctl('show','umbriel.service','-p','ActiveState','--value') in ('inactive','failed'),'Umbra active. Log out first')
     ensure(not present(drop),'Runtime selector still present. Log into another desktop before removing.')
     for p,b in artifacts().items():
-        if present(p):ensure(own(p,b),'Changed system file preserved: '+str(p))
+        if present(p):ensure(registered(p,b),'Changed system file preserved: '+str(p))
     for p in (D,L):
         if present(p):sudo('/usr/bin/rm','--',p)
     if present(P):clean()
     print('Umbra registration removed. Existing sessions unchanged.')
 def status():
-    for p,b in artifacts().items():print(p,'matches' if own(p,b) else 'different' if present(p) else 'absent')
+    for p,b in artifacts().items():print(p,'matches' if registered(p,b) else 'different' if present(p) else 'absent')
     print('Profile:',P.is_dir(),'Runtime selection:',present(drop))
     pid=ctl('show','umbriel.service','-p','MainPID','--value')
     if pid.isdigit() and int(pid)>0:
@@ -392,7 +397,7 @@ def main():
     if mode=='uninstall':
         ensure(not (P/'browser-accent/restore.json').exists(),'Browser colour restoration pending. Run python -IB '+str(P/'browser-accent/sync.py')+' restore after logout')
         return uninstall()
-    ensure(all(own(p,b) for p,b in artifacts().items()),'Changed registration')
+    ensure(all(registered(p,b) for p,b in artifacts().items()),'Changed registration')
     if mode=='verify':
         status()
         pid=ctl('show','umbriel.service','-p','MainPID','--value')

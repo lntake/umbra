@@ -7,6 +7,27 @@ def node(n,**kw):
     return dict(Id=n,Names=n,ActiveState='inactive',LoadState='loaded',Requires='',Wants='',BindsTo='',Upholds='',ConsistsOf='') | kw
 
 class Routing(unittest.TestCase):
+    def test_login_output(self):
+        launcher=(here/'session-launch.sh').read_text()
+        line,=[x for x in launcher.splitlines() if 'session_graph.py' in x]
+        for code in (0,1):
+            script='set -e\nprobe() { echo notice; echo diagnostic >&2; return %d; }\n'%code
+            script+=line.replace('/usr/bin/python','probe')+'\necho started'
+            result=subprocess.run(['bash','-c',script],capture_output=True,text=True)
+            self.assertEqual(result.returncode,code)
+            self.assertEqual(result.stdout,'' if code else 'started\n')
+            self.assertEqual(result.stderr,'diagnostic\n')
+
+    def test_previous_launcher(self):
+        s=runpy.run_path(str(here/'session.py'))['registered'].__globals__
+        s['choose_slot']('Umbra 5','umbra-5')
+        launcher=s['artifacts']()[s['L']]
+        old=launcher.replace(b'/session_graph.py" >/dev/null',b'/session_graph.py"')
+        self.assertNotEqual(old,launcher)
+        for actual,ok in ((launcher,True),(old,True),(old+b'# changed',False)):
+            s['own']=lambda p,b:b==actual
+            self.assertEqual(s['registered'](s['L'],launcher),ok)
+
     def test_graph(self):
         for rel in ('ConsistsOf','PartOf','After','Before','Requisite','Requires','Wants','BindsTo','Upholds'):
             def unit(n):
