@@ -209,9 +209,13 @@ def own(p,b):
     return not p.is_symlink() and p.is_file() and p.stat().st_uid==0 and p.read_bytes()==b
 def registered(p,b):
     if own(p,b):return True
-    # Accept only the exact prior launcher for already registered profiles.
-    quiet=b'/session_graph.py" >/dev/null\n'
-    return p==L and b.count(quiet)==1 and own(p,b.replace(quiet,b'/session_graph.py"\n'))
+    # Match the two previously shipped launchers exactly.
+    if p!=L:return False
+    start=b.find(b'if validation=$(')
+    end=b.find(b'oldmask=$(umask)',start)
+    if start<0 or end<0:return False
+    prior=b[:start]+b'/usr/bin/umbriel config validate -c "$cfg" || exit 1\n'+b[end:]
+    return own(p,prior) or own(p,prior.replace(b'/session_graph.py" >/dev/null\n',b'/session_graph.py"\n'))
 def sudo(*args):
     sp.run(['/usr/bin/sudo','--',*args],check=True)
 def register(p,b):
