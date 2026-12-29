@@ -13,6 +13,20 @@ case ${1-install} in
 esac
 route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
 echo "Umbra installation route: $route"
+if [[ $(systemd-detect-virt --vm 2>/dev/null) == vmware ]]; then
+    echo 'VMware detected. Noctalia Greeter may exit repeatedly or the desktop may stay black.' >&2
+    echo 'Take a VM snapshot before continuing. See docs/fresh-install.md for tested configurations.' >&2
+    if [[ ${1-install} == install ]]; then
+        answer=
+        if [[ -t 0 ]]; then
+            read -r -p 'Continue installing on VMware? [y/N] ' answer || answer=
+        fi
+        case ${answer,,} in
+            y|yes) ;;
+            *) echo 'Installation cancelled. No changes made.' >&2; exit 1 ;;
+        esac
+    fi
+fi
 if [[ $route == fresh && ${1:-} == --plan ]]; then exit 0; fi
 if [[ $route == alongside ]]; then
     echo 'Additional session only. Existing packages, services and login manager are retained.'
