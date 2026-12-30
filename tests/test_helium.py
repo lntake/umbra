@@ -57,5 +57,23 @@ class ThemeTests(unittest.TestCase):
         self.assertNotEqual(self.invoke('abcdef'),0)
         self.assertTrue(self.path.is_symlink())
 
+    def test_prepare_without_running_shell(self):
+        from unittest.mock import Mock, patch
+        main=API['main']
+        paths={name:self.root/name for name in ('F','T','O','H','P')}
+        admin, ipc = Mock(), Mock()
+        with patch.dict(main.__globals__, **paths, root=admin, msg=ipc, conflicts=Mock()), patch('os.getuid',return_value=1000):
+            main('prepare')
+            admin.assert_called_once_with('_install')
+            ipc.assert_not_called()
+            self.assertEqual(paths['F'].read_text(), API['fragment'])
+            self.assertEqual(paths['T'].read_text().strip(), API['token'])
+            with self.assertRaises(RuntimeError): main('prepare')
+            for color in ('aabbcc','ff9900'):
+                paths['O'].write_text(color)
+                self.assertEqual(self.invoke(color),0)
+                paths['P'].write_bytes(self.path.read_bytes())
+                main('check')
+
 if __name__ == '__main__':
     unittest.main()

@@ -122,7 +122,7 @@ def configure(stage, selected, preset, choices):
     if len(options)>2 or mode not in ('no','auto','once'):
         raise SystemExit('Invalid login preference')
     if (profile not in ('minimal','recommended','personal') or layout not in ('us','se')
-        or browser not in ('firefox','chromium','none','helium') or orbit not in ('yes','no')
+        or browser not in ('firefox','chromium','none','helium','helium-browser') or orbit not in ('yes','no')
         or ocr not in ('yes','no')):
         raise SystemExit('Invalid fresh installation choices')
     main = stage/'umbriel/config.toml'
@@ -158,7 +158,10 @@ wallpaper_scheme = "m3-content"
     if browser == 'none':
         rows = [r for r in rows if 'xdg-settings get default-web-browser' not in r]
     else:
-        rows=[r.split(' = ')[0] + f' = "spawn {browser}"' if 'xdg-settings get default-web-browser' in r else r for r in rows]
+        launch = browser
+        if browser in ('helium', 'helium-browser'):
+            launch = f'gio launch /usr/share/applications/{browser}.desktop'
+        rows=[r.split(' = ')[0] + f' = "spawn {launch}"' if 'xdg-settings get default-web-browser' in r else r for r in rows]
     keys.write_text('\n'.join(rows)+'\n')
     orbit_keys = 'umbriel/bindings/orbit.toml'
     if orbit == 'no':

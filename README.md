@@ -46,7 +46,7 @@ If you enabled the optional Umbriel Settings plugin, open it from the Noctalia b
 
 ## Configuration
 
-Start with **Standard** for Kitty and the default browser. Choose **Personal** for Alacritty and a preference for Helium when available. Choose US or Swedish separately. Review the selected settings and plugins before confirming the system upgrade.
+Start with **Standard** for Kitty and the default browser. Choose **Personal** for Alacritty and Helium when installed or available as `cachyos/helium-browser-bin`. Other fresh profiles default to Firefox. Choose US or Swedish separately. Review the selected settings and plugins before confirming the system upgrade.
 
 Both presets use native TOML. Umbriel places displays automatically unless you keep an existing `outputs.toml` or supply a layout. You can change the shell’s appearance in Noctalia.
 

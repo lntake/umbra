@@ -30,6 +30,20 @@ detect every externally managed policy. Inspect chrome://policy first.
 If a previous test or another owner controls this key, stop and identify it.
 The installer refuses conflicting local policy files and existing target paths.
 
+## Fresh installation
+
+Selecting Helium exposes a separate **Machine-wide browser colour sync**
+choice. Skip is the default. Enable uses the same reviewed admin phase and
+Noctalia template as the live installer. The `prepare` action writes them
+before the greeter starts, without contacting a running shell. Skipping leaves browser policy and sudoers untouched. If preparation
+fails, graphical login still proceeds. Verify after password login with
+`python -IS integrations/helium/umbra-helium.py check`. If no file has rendered,
+run `noctalia msg templates-apply` once and repeat the check. Then verify
+two automatic palette changes in the open browser as described below.
+The CachyOS listing matches the previously tested package version. Its
+desktop entry name does not affect the policy path. Inspect chrome://policy
+for BrowserThemeColor and any competing policy before enabling on a managed PC.
+
 ## Requirements and installation
 
 Arch, Python 3.11+, sudo with visudo, enabled sudoers.d includes and argument

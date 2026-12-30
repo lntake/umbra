@@ -143,3 +143,25 @@ class FishGreeting(unittest.TestCase):
                 result=sp.check_output(['/bin/bash','-c',cmd],text=True,
                     env={'PATH':d,'SHELL':str(Path(d)/shell)})
                 self.assertEqual(result.strip(),expected)
+
+class HeliumDesktop(unittest.TestCase):
+    def test_both_desktop_ids(self):
+        import runpy
+        from unittest.mock import patch
+        configure=runpy.run_path(str(root/'guided.py'))['configure']
+        for name in ('helium','helium-browser'):
+            with tempfile.TemporaryDirectory() as d:
+                stage=Path(d)
+                (stage/'umbriel/bindings').mkdir(parents=True)
+                (stage/'noctalia').mkdir()
+                for f in ('config.toml','bindings/personal.toml','bindings/orbit.toml'):
+                    (stage/'umbriel'/f).write_bytes((root/'umbriel/portable'/f).read_bytes())
+                entry=Path('/usr/share/applications')/(name+'.desktop')
+                orig=Path.glob
+                with patch.object(Path,'glob',lambda p,g,**kwargs: [entry] if p==entry.parent else orig(p,g,**kwargs)):
+                    configure(stage,{'umbriel/bindings/orbit.toml':None},'personal',
+                              'personal:us:'+name+':no:no:auto:none')
+                keys=(stage/'umbriel/bindings/personal.toml').read_text()
+                self.assertEqual(keys.count('spawn gio launch '+str(entry)),2)
+                dock=tomllib.loads((stage/'noctalia/96-umbra-desktop.toml').read_text())
+                self.assertIn(name,dock['dock']['pinned'])

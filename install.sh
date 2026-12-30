@@ -125,14 +125,19 @@ review_install() {
     if [[ $layout == se ]]; then keyboard_name=Swedish; fi
     if [[ $orbit == yes ]]; then wallpaper='Orbit, 30 FPS'; hook=$power; fi
     if [[ $greeter_theme == auto ]]; then sync='Automatic, persistent appearance permission'; fi
+    local browser_label=${browser^}
+    if [[ $browser == helium ]]; then browser_label=$helium_label; fi
     printf '\n===== Review installation =====\n'
     echo 'Fastfetch on terminal open (existing terminal configurations preserved)'
     if [[ $preset == personal && $profile != minimal ]]; then
         echo 'Personal terminal includes Fish, Starship, Eza, Bat and JetBrains Mono Nerd Font'
     fi
     printf '%-20s %s\n' Desktop "${profile^}" Shortcuts "${preset^}" Terminal "$terminal" \
-        Keyboard "$keyboard_name" Browser "${browser^}" Wallpaper "$wallpaper" \
+        Keyboard "$keyboard_name" Browser "$browser_label" Wallpaper "$wallpaper" \
         'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync" 'Credential store' "$keyring"
+    if [[ $browser == helium ]]; then
+        printf '%-20s %s\n' 'Machine-wide colour' "$helium_sync"
+    fi
     if [[ $profile == minimal ]]; then
         echo 'Community plugins and Orbit were not offered on Minimal.'
     else
@@ -168,16 +173,48 @@ if [[ $k == 2 ]]; then preset=personal; fi
 layout=us
 keyboard=$(choose 'Desktop keyboard layout' 1 'US' 'Swedish')
 if [[ $keyboard == 2 ]]; then layout=se; fi
-browserdefault=1
-if command -v helium >/dev/null && [[ -f /usr/share/applications/helium.desktop ]]; then
-    if [[ $profile == personal ]]; then browserdefault=4; fi
-    b=$(choose 'Browser for both browser shortcuts' "$browserdefault" Firefox Chromium 'None • omit shortcuts' 'Helium (installed)')
-else
-    if [[ $profile == personal ]]; then echo 'Helium unavailable. Defaulting to Firefox.'; fi
-    b=$(choose 'Browser for both browser shortcuts' 1 Firefox Chromium 'None • omit shortcuts')
+helium_entry() {
+    local id
+    for id in helium helium-browser; do
+        if [[ -f /usr/share/applications/$id.desktop ]]; then
+            echo "$id"
+            return 0
+        fi
+    done
+    return 1
+}
+helium_package=
+helium_label=
+if helium_entry >/dev/null; then
+    helium_label='Helium (installed)'
+elif pacman -Si cachyos/helium-browser-bin >/dev/null 2>&1; then
+    helium_package=cachyos/helium-browser-bin
+    helium_label="Helium ($helium_package)"
 fi
+browserdefault=1
+options=(Firefox Chromium 'None • omit shortcuts')
+if [[ -n $helium_label ]]; then
+    options+=("$helium_label")
+    if [[ $profile == personal ]]; then browserdefault=4; fi
+elif [[ $profile == personal ]]; then
+    echo 'Helium unavailable. Defaulting to Firefox.'
+fi
+b=$(choose 'Browser for both browser shortcuts' "$browserdefault" "${options[@]}")
 browsers=(unused firefox chromium none helium)
 browser=${browsers[b]}
+browser_package=
+case $browser in
+    helium) browser_package=$helium_package ;;
+    none) ;;
+    *) browser_package=$browser ;;
+esac
+helium_sync=Skip
+if [[ $browser == helium ]]; then
+    echo 'Optional Noctalia colour sync overrides the theme for all compatible Chromium browsers and users.'
+    echo 'Setup runs the policy installer with sudo. This account can then set the colour without a password.'
+    selection=$(choose 'Machine-wide browser colour sync' 2 Enable Skip)
+    if [[ $selection == 1 ]]; then helium_sync=Enable; fi
+fi
 orbit=no
 power=no
 ocr=no
@@ -190,7 +227,6 @@ if [[ $preset == personal ]]; then
     use_ocr=$(choose 'Swedish and English screen OCR' 1 Install Skip)
     if [[ $use_ocr == 1 ]]; then ocr=yes; fi
 fi
-choices="$profile:$layout:$browser:$orbit:$ocr"
 console_available() {
     local sessions id seat
     [[ $console != /dev/tty1 ]] || return 0
@@ -241,8 +277,7 @@ if ! review_install; then
     echo 'Cancelled before package changes.'
     exit 0
 fi
-choices="$choices:$greeter_theme:$widgets"
-if [[ $browser != none && $browser != helium ]]; then packages+=("$browser"); fi
+if [[ -n $browser_package ]]; then packages+=("$browser_package"); fi
 if [[ $ocr == yes ]]; then packages+=(slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard); fi
 if [[ $power == yes ]]; then packages+=(power-profiles-daemon upower python-gobject); fi
 if [[ $orbit == yes || ,$widgets, == *,send,* ]]; then
@@ -263,6 +298,11 @@ fi
 stage='package installation'
 sudo pacman -Syu --needed --noconfirm -- "${packages[@]}"
 stage='session checks'
+if [[ $browser == helium ]]; then
+    browser=$(helium_entry) || die 'Missing Helium desktop entry after package installation.'
+    command -v gio >/dev/null || die 'Missing gio for Helium shortcuts.'
+fi
+choices="$profile:$layout:$browser:$orbit:$ocr:$greeter_theme:$widgets"
 if [[ $install_keyring == yes ]]; then systemctl --user daemon-reload; fi
 if [[ $power == yes ]]; then
     python -IB -c 'from gi.repository import Gio, GLib'
@@ -404,6 +444,11 @@ config_matches "$backup/config.enabled" || die "Configuration changed. Review $c
 # disarm rollback before handing VT1 to the packaged service.
 armed=0
 trap - EXIT INT TERM HUP
+if [[ $helium_sync == Enable ]]; then
+    if ! python -IS integrations/helium/umbra-helium.py prepare; then
+        echo 'Optional browser colour setup failed. See docs/helium.md. Continuing to graphical login.' >&2
+    fi
+fi
 if ! console_available; then
     echo 'Installation complete. Cannot confirm tty1 is available. Preserving the session and enabling graphical login for next boot.'
     exit 0

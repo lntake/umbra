@@ -1,6 +1,6 @@
 #!/usr/bin/python -IS
 """Optional Umbra browser colour integration. Run as desktop user with python -IS.
-install | check | remove. Requires Noctalia 5.8, Arch sudo and Python 3.11+.
+install | prepare | check | remove. Requires Noctalia 5.8, Arch sudo and Python 3.11+.
 Helium follows Chromium BrowserThemeColor on this host. Umbriel needs no changes.
 Noctalia renders and dispatches the colour. Only the fixed writer needs root.
 All compatible browser users are affected. No existing policy is migrated.
@@ -135,12 +135,15 @@ def main(action):
         msg('config-reload')
         print('Removed Umbra browser theme integration.')
         return
-    require(action=='install','Usage: python -IS umbra-helium.py install | check | remove')
+    require(action in ('install','prepare'),'Usage: python -IS umbra-helium.py install | prepare | check | remove')
+    live = action == 'install'
     tomllib.loads(fragment)
-    if own(F,fragment) and own(T,token+'\n'): return check()
+    if own(F,fragment) and own(T,token+'\n'):
+        if live: return check()
+        raise RuntimeError('Existing integration preserved. Run check after login.')
     for p in (F,T,O,H,P): require(not exists(p),'Already exists: '+str(p))
     conflicts()
-    msg('theme-mode-get')
+    if live: msg('theme-mode-get')
     print('Machine-wide Chromium colour. This account may set six hex digits via sudo without a password.',flush=True)
     root('_install')
     created=[]
@@ -149,6 +152,9 @@ def main(action):
         for p,data in ((T,token+'\n'),(F,fragment)):
             write(p,data,0o600)
             created.append(p)
+        if not live:
+            print('Noctalia will render the browser colour at first desktop login.')
+            return
         msg('config-reload')
         msg('templates-apply')
         check()
@@ -156,7 +162,7 @@ def main(action):
         for p in reversed(created): p.unlink(missing_ok=True)
         root('_remove')
         if O.is_file() and not O.is_symlink(): O.unlink()
-        msg('config-reload')
+        if live: msg('config-reload')
         raise
 if __name__=='__main__':
     try: main(sys.argv[1] if len(sys.argv)==2 else '')

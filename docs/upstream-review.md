@@ -349,3 +349,15 @@ and recovery as documented in fresh-install.md. Recheck installed units.
 [CachyOS Fish](https://github.com/CachyOS/cachyos-fish-config/blob/main/cachyos-config.fish)
 defines a Fastfetch greeting. Preserve it and skip the additional terminal
 command. Restore the previous terminal profiles to undo the check.
+
+## Fresh browser selection
+
+The [CachyOS package](https://packages.cachyos.org/package/cachyos/x86_64/helium-browser-bin)
+is available in the cachyos repository. Use pacman for discovery and installation.
+Umbriel 1.1.0 already uses GIO launch commands and Noctalia 5.8.0 pins
+desktop IDs. Reuse those interfaces for helium.desktop or helium-browser.desktop.
+Recheck the installed desktop file on hardware. The existing optional Noctalia user
+template and post-hook use Chromium BrowserThemeColor with dynamic refresh.
+The CachyOS package listing matched the earlier 0.23.4.1-1 test version.
+Prepare the same files at setup only with explicit consent. Verify the policy
+and two live updates using helium.md. No new daemon or alongside change. See fresh-install.md for verification.

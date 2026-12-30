@@ -29,6 +29,7 @@ case $scenario in
     remote) console=/dev/pts/4 ;;
 esac
 target=multi-user.target
+helium_sync=Skip
 if [[ $scenario == conflict ]]; then echo external >live; fi
 sudo() {
     case $1 in

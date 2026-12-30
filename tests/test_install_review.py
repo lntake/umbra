@@ -1,4 +1,4 @@
-"""Run only the installer menus and review. Never invoke package commands."""
+"""Run only the installer menus and review. Mock repository discovery."""
 from pathlib import Path
 import subprocess
 import unittest
@@ -6,11 +6,11 @@ import unittest
 root = Path(__file__).resolve().parents[1]
 source = (root/'install.sh').read_text()
 menus = source[source.index('choose() {'):source.index('console_available() {')]
-review = source[source.index('if ! review_install'):source.index('choices="$choices:')]
+review = source[source.index('if ! review_install'):source.index('if [[ -n $browser_package')]
 
 class Review(unittest.TestCase):
     def run_menu(self, answers, confirmation, plugins=''):
-        script = 'set -eu\nsource ./keyring.sh\nconsole=/dev/tty2\nunset SSH_CONNECTION\n' + menus + """
+        script = 'set -eu\nsource ./keyring.sh\nconsole=/dev/tty2\nunset SSH_CONNECTION\npacman() { return 1; }\n' + menus + """
 greeter_theme=auto
 widgets=none
 packages=()
@@ -47,3 +47,35 @@ fi
     def test_all_skipped(self):
         summary=self.run_menu('\n'*5,'y\n','2\n'*6)
         self.assertIn('Enabled plugins\n  None\nSkipped plugins\n  Umbriel Settings',summary)
+
+class BrowserChoice(unittest.TestCase):
+    def menu(self, profile='personal', available=True, installed='', keys='\n\n'):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            if installed:
+                (Path(d)/(installed+'.desktop')).touch()
+            pick=menus[menus.index('helium_entry() {'):menus.index('orbit=no')]
+            pick=pick.replace('/usr/share/applications/',d+'/')
+            script='set -eu\n'+menus[:menus.index('review_install() {')]+"""
+profile=$1
+available=$2
+pacman() { [[ $available == True && $* == '-Si cachyos/helium-browser-bin' ]]; }
+""" + pick + 'echo "$browser|$browser_package|$helium_sync"'
+            return subprocess.run(['bash','-c',script,'test',profile,str(available)],
+                input=keys,capture_output=True,text=True,check=True).stdout.splitlines()[-1]
+
+    def test_personal_default(self):
+        self.assertEqual(self.menu(),'helium|cachyos/helium-browser-bin|Skip')
+        self.assertEqual(self.menu(keys='\n1\n'),'helium|cachyos/helium-browser-bin|Enable')
+
+    def test_other_profiles(self):
+        for profile in ('minimal','recommended'):
+            self.assertEqual(self.menu(profile),'firefox|firefox|Skip')
+            self.assertEqual(self.menu(profile,keys='4\n2\n'),'helium|cachyos/helium-browser-bin|Skip')
+        self.assertEqual(self.menu(keys='2\n'),'chromium|chromium|Skip')
+        self.assertEqual(self.menu(keys='3\n'),'none||Skip')
+
+    def test_fallback_and_existing_browser(self):
+        self.assertEqual(self.menu(available=False),'firefox|firefox|Skip')
+        for name in ('helium','helium-browser'):
+            self.assertEqual(self.menu(available=False,installed=name),'helium||Skip')
