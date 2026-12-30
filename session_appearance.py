@@ -199,7 +199,7 @@ enabled = '''+json.dumps([g['PLUGINS'][k] for k in keys])+'\n'
     env=dict(os.environ,**{'NOCTALIA_'+k.upper()+'_HOME':str(d/k) for k in ('config','state','data')})
     sp.run(['noctalia','config','validate',cn],env=env,check=True,timeout=25)
 
-    changes={'widget.workspaces.hide_when_empty':True,'widget.tray.drawer':True,'widget.tray.peek':False,'widget.tray.pinned':[]}
+    changes={'widget.workspaces.hide_when_empty':True,'widget.tray.drawer':True,'widget.tray.detached_panel':True,'widget.tray.drawer_background_opacity':0.75,'widget.tray.peek':False,'widget.tray.pinned':[]}
     if inherit:
         now=export(env)
         changes.update(appearance(host,now))

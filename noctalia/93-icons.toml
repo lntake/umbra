@@ -5,3 +5,6 @@ app_icon_color = "primary"
 [widget.tray]
 colorize_icons = true
 icon_type = "default"
+drawer = true
+detached_panel = true
+drawer_background_opacity = 0.75

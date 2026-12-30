@@ -183,6 +183,8 @@ class Phase(unittest.TestCase):
                 self.assertIn('orbit/native/config',json.loads(m.read_text())['files'])
                 self.assertIn('helium-browser',browser.read_text())
                 self.assertTrue(export({})['widget']['tray']['drawer'])
+                self.assertTrue(export({})["widget"]["tray"]["detached_panel"])
+                self.assertEqual(export({})["widget"]["tray"]["drawer_background_opacity"], 0.75)
     def test_browser(self):
         g=api('session_browser.py','sync')
         log=['d0bcff']
@@ -243,7 +245,7 @@ class Phase(unittest.TestCase):
         keys.mkdir()
         (keys/'plugin.toml').write_text('id="soul/umbriel-keybinds"\nversion="1.7.1"')
         (plugin/'controller').mkdir()
-        s['export']=lambda env:dict(plugins=dict(enabled=['0rgl/localsend-plus','soul/umbriel-keybinds']),widget=dict(workspaces=dict(hide_when_empty=True),tray=dict(drawer=True,peek=False,pinned=[])))
+        s['export']=lambda env:dict(plugins=dict(enabled=['0rgl/localsend-plus','soul/umbriel-keybinds']),widget=dict(workspaces=dict(hide_when_empty=True),tray=dict(drawer=True,detached_panel=True,drawer_background_opacity=0.75,peek=False,pinned=[])))
         with patch.object(sp,'run'),patch.object(runpy,'run_path',return_value=dict(digest=lambda p:'ok',controller_hash='ok')),patch.object(shutil,'which',return_value='/bin/sh'):
             s['shell'](n,u,self.d,g,['send','keys'],False,False)
         self.assertEqual(tomllib.loads((n/'config.toml').read_text())['plugins']['enabled'],['0rgl/localsend-plus','soul/umbriel-keybinds'])

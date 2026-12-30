@@ -54,7 +54,7 @@ def update(p,settings):
     before=a['export'](env)
     end=before['bar']['default']['end'][:]
     enabled=before.get('plugins',{}).get('enabled',[])[:]
-    changes={'widget.tray.drawer':True,'widget.tray.peek':False,'widget.tray.pinned':[]}
+    changes={'widget.tray.drawer':True,'widget.tray.detached_panel':True,'widget.tray.drawer_background_opacity':0.75,'widget.tray.peek':False,'widget.tray.pinned':[]}
     need('tray' in end,'Check custom tray widget location')
     backup=Path(tempfile.mkdtemp(dir=p.parent,prefix='umbra-before-native-'))
     print('Private backup:',backup)

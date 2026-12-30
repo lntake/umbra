@@ -102,7 +102,7 @@ class Tests(unittest.TestCase):
                 api=original(path,*a,**kw)
                 if Path(path).name=='session_orbit.py':api['build']=lambda _:wave
                 return api
-            with patch('shutil.which',return_value='/fake'),patch.object(runpy,'run_path',load),patch.object(sp,'run'),patch.object(sp,'check_output',return_value=b'[widget.workspaces]\nhide_when_empty=true\n[widget.tray]\ndrawer=true\npeek=false\npinned=[]'):
+            with patch('shutil.which',return_value='/fake'),patch.object(runpy,'run_path',load),patch.object(sp,'run'),patch.object(sp,'check_output',return_value=b'[widget.workspaces]\nhide_when_empty=true\n[widget.tray]\ndrawer=true\ndetached_panel=true\ndrawer_background_opacity=0.75\npeek=false\npinned=[]'):
                 if extra is True:
                     with self.assertRaisesRegex(RuntimeError,'Extra Umbriel includes.*decline settings import'):
                         s['install']()

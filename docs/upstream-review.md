@@ -376,3 +376,13 @@ outputs. The standalone override passed a physical three-monitor cold boot
 with Umbriel 1.1.0. Manual sync fixed the appearance there. The guided
 build and automatic first sync still need a clean physical trial.
 See orbit-fresh.md for checks, limitations and rollback.
+
+### Tray drawer
+
+Noctalia 5.8.0 owns the tray. Its native tray_widget_definition.cpp exposes
+drawer, detached_panel and drawer_background_opacity (0–1) under widget.tray.
+Umbriel 1.1.0 starts the shell and needs no compositor change. Use these
+settings in the portable defaults and generated session configuration.
+Check Top Bar → Widget List → Tray with a running tray app. The drawer
+should float at 75% background opacity. Disable Detached Panel for an
+inline drawer or disable Use Drawer Panel to show individual icons.
