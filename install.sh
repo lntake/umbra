@@ -41,6 +41,7 @@ armed=0
 request="$HOME/.local/state/umbra-orbit/greeter-request"
 request_id=
 source ./greeter-auth.sh
+source ./keyring.sh
 die() { printf 'Umbra: %s\n' "$*" >&2; exit 1; }
 finish() {
     local rc=$?
@@ -53,6 +54,7 @@ finish() {
         rm -- "$request" || echo "Check pending request at $request" >&2
     fi
     undo_appearance_sync
+    undo_keyring || echo "Check greetd PAM manually against $backup/pam.original" >&2
     if (( armed )); then
         printf 'Undoing graphical login. Original config in %s\n' "$backup" >&2
         sudo systemctl disable --now greetd.service
@@ -118,7 +120,7 @@ review_install() {
     printf '\n===== Review installation =====\n'
     printf '%-20s %s\n' Desktop "${profile^}" Shortcuts "${preset^}" Terminal "$terminal" \
         Keyboard "$keyboard_name" Browser "${browser^}" Wallpaper "$wallpaper" \
-        'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync"
+        'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync" 'Credential store' "$keyring"
     if [[ $profile == minimal ]]; then
         echo 'Community plugins and Orbit were not offered on Minimal.'
     else
@@ -224,6 +226,7 @@ if [[ $mode == greeter ]]; then
     selection=$(choose 'Greeter appearance' 1 'Match desktop automatically (recommended)' 'Apply Umbra theme once')
     greeter_theme=auto
     if [[ $selection == 2 ]]; then greeter_theme=once; fi
+    choose_keyring
 fi
 widgets=none
 if [[ $profile != minimal ]]; then
@@ -262,6 +265,7 @@ fi
 stage='package installation'
 sudo pacman -Syu --needed --noconfirm -- "${packages[@]}"
 stage='session checks'
+if [[ $install_keyring == yes ]]; then systemctl --user daemon-reload; fi
 if [[ $power == yes ]]; then
     python -IB -c 'from gi.repository import Gio, GLib'
     powerprofilesctl --help >/dev/null
@@ -388,6 +392,10 @@ fi
 if [[ $greeter_theme == auto ]]; then
     stage='constrained greeter appearance authorization'
     enable_appearance_sync || die 'Cannot verify or enable the packaged sync permission.'
+fi
+if [[ $install_keyring == yes ]]; then
+    stage='greetd keyring integration'
+    enable_keyring || die 'Cannot safely configure greetd PAM. Review the greeter backup.'
 fi
 armed=1
 sudo install -m 0644 -o root -g root "$candidate" /etc/greetd/config.toml

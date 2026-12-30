@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Offer GNOME Keyring automatic unlock on fresh greetd installations, with a PAM backup and recovery on startup failure.
 - Mark default choices and review fresh installation settings and plugin selections before the download and system upgrade. Require explicit confirmation.
 - Choose US or Swedish independently of shortcuts. Adjust resize keys for the chosen layout in newly generated profiles.
 - Hide idle media while keeping the visualiser visible. Follow focus for notifications and OSDs and disable Now Playing and Media Volume OSDs.

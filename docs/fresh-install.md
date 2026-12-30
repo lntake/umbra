@@ -99,3 +99,30 @@ Arch lists python-gobject as optional for power-profiles-daemon. The selected po
 On VMware Workstation with 3D acceleration enabled, Noctalia Greeter 1.7.3 presented its first frame, then exited with a DMA-BUF handle close error and a Wayland protocol error. This repeated on Arch Linux 7.3.11 (standard and Zen) and 6.18.71 LTS with Mesa 26.3.3 and wlroots 0.20.3. A software-rendered greeter allowed login on Zen, but the Umbriel 1.1.0 session still had a black screen and no visible Noctalia 5.8.0 bar. A [proposed vmwgfx fix](https://lkml.rescloud.iu.edu/2609.2/05383.html) describes a matching failure. We have not verified the fix on this guest.
 
 For a first trial, QEMU/KVM with VirtIO graphics worked in our Arch VM. If testing VMware, take a snapshot and keep console access. Run `bash install.sh --plan` to preview the route. When `systemd-detect-virt --vm` reports `vmware`, both installation routes require an interactive y or yes. Enter or noninteractive input cancels before installation. This check covers VMware guests regardless of graphics adapter. It leaves rendering settings unchanged and does not block status, verification, Orbit controls or removal.
+
+## Optional GNOME Keyring
+
+Fresh Noctalia Greeter installs offer GNOME Keyring and libsecret when
+the installer finds no existing provider, keyring storage or PAM setup.
+The recommended choice adds two optional rules to /etc/pam.d/greetd.
+Password login unlocks the user's matching Login keyring. Applications
+in the session can request its secrets. Choose Skip to manage this yourself.
+Direct launch and alongside installs leave credentials alone. Existing
+wallets are never migrated. This does not synchronize password changes.
+
+The review lists the choice before package installation. The installer
+checks the packaged greetd rules before editing them. On an unexpected
+configuration it stops without replacing PAM. Packages may remain installed.
+The greeter backup contains pam.original and pam.enabled when configured.
+After a failed installation Umbra restores PAM only if it still matches
+the installed copy. For manual rollback, set B to the printed greeter
+backup directory and run the following from a separate working session.
+
+    sudo cmp "$B/pam.enabled" /etc/pam.d/greetd && sudo cp -a "$B/pam.original" /etc/pam.d/greetd
+
+Keep the backup and keyring data. After a password login, check for
+`b false` before using a secret-consuming application.
+
+    busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Locked
+
+An existing keyring with a different password may still prompt.
