@@ -32,8 +32,8 @@ The installer refuses conflicting local policy files and existing target paths.
 
 ## Fresh installation
 
-Selecting Helium exposes a separate **Machine-wide browser colour sync**
-choice. Skip is the default. Enable uses the same reviewed admin phase and
+When you select Helium, the installer asks **Synchronize Helium colours with Noctalia?**
+Enable is the default for every profile. Enable uses the same reviewed admin phase and
 Noctalia template as the live installer. The `prepare` action writes them
 before the greeter starts, without contacting a running shell. Skipping leaves browser policy and sudoers untouched. If preparation
 fails, graphical login still proceeds. Verify after password login with

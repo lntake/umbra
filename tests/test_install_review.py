@@ -65,12 +65,13 @@ pacman() { [[ $available == True && $* == '-Si cachyos/helium-browser-bin' ]]; }
                 input=keys,capture_output=True,text=True,check=True).stdout.splitlines()[-1]
 
     def test_personal_default(self):
-        self.assertEqual(self.menu(),'helium|cachyos/helium-browser-bin|Skip')
+        self.assertEqual(self.menu(),'helium|cachyos/helium-browser-bin|Enable')
         self.assertEqual(self.menu(keys='\n1\n'),'helium|cachyos/helium-browser-bin|Enable')
 
     def test_other_profiles(self):
         for profile in ('minimal','recommended'):
             self.assertEqual(self.menu(profile),'firefox|firefox|Skip')
+            self.assertEqual(self.menu(profile,keys='4\n\n'),'helium|cachyos/helium-browser-bin|Enable')
             self.assertEqual(self.menu(profile,keys='4\n2\n'),'helium|cachyos/helium-browser-bin|Skip')
         self.assertEqual(self.menu(keys='2\n'),'chromium|chromium|Skip')
         self.assertEqual(self.menu(keys='3\n'),'none||Skip')
@@ -78,4 +79,4 @@ pacman() { [[ $available == True && $* == '-Si cachyos/helium-browser-bin' ]]; }
     def test_fallback_and_existing_browser(self):
         self.assertEqual(self.menu(available=False),'firefox|firefox|Skip')
         for name in ('helium','helium-browser'):
-            self.assertEqual(self.menu(available=False,installed=name),'helium||Skip')
+            self.assertEqual(self.menu(available=False,installed=name),'helium||Enable')

@@ -359,5 +359,5 @@ desktop IDs. Reuse those interfaces for helium.desktop or helium-browser.desktop
 Recheck the installed desktop file on hardware. The existing optional Noctalia user
 template and post-hook use Chromium BrowserThemeColor with dynamic refresh.
 The CachyOS package listing matched the earlier 0.23.4.1-1 test version.
-Prepare the same files at setup only with explicit consent. Verify the policy
+Preselect Enable for Helium colour sync and show the choice before final confirmation. Verify the policy
 and two live updates using helium.md. No new daemon or alongside change. See fresh-install.md for verification.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Offer CachyOS helium-browser-bin on fresh installs and preselect Helium for Personal when available. Offer optional machine-wide colour sync at setup.
+- Offer CachyOS helium-browser-bin on fresh installs and preselect Helium for Personal when available. Default to synchronizing Helium colours with Noctalia when Helium is selected.
 - Enable Noctalia Greeter on every fresh install. Start the packaged greetd service last, including from tty1. Schedule optional LocalSend setup at first desktop login.
 - Reuse Fastfetch or Neofetch from a Fish greeting in Umbra terminal profiles.
 

@@ -136,7 +136,7 @@ review_install() {
         Keyboard "$keyboard_name" Browser "$browser_label" Wallpaper "$wallpaper" \
         'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync" 'Credential store' "$keyring"
     if [[ $browser == helium ]]; then
-        printf '%-20s %s\n' 'Machine-wide colour' "$helium_sync"
+        printf '%-20s %s\n' 'Helium colour sync' "$helium_sync"
     fi
     if [[ $profile == minimal ]]; then
         echo 'Community plugins and Orbit were not offered on Minimal.'
@@ -210,9 +210,9 @@ case $browser in
 esac
 helium_sync=Skip
 if [[ $browser == helium ]]; then
-    echo 'Optional Noctalia colour sync overrides the theme for all compatible Chromium browsers and users.'
-    echo 'Setup runs the policy installer with sudo. This account can then set the colour without a password.'
-    selection=$(choose 'Machine-wide browser colour sync' 2 Enable Skip)
+    echo 'Applies to compatible Chromium browsers system-wide.'
+    echo 'Grants this account restricted passwordless sudo access to update the browser colour.'
+    selection=$(choose 'Synchronize Helium colours with Noctalia?' 1 Enable Skip)
     if [[ $selection == 1 ]]; then helium_sync=Enable; fi
 fi
 orbit=no
