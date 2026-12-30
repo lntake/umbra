@@ -6,7 +6,7 @@ A keyboard-driven Wayland desktop for Arch Linux. Bring the same shortcuts to yo
 
 Umbra brings [Umbriel](https://docs.noctalia.dev/umbriel/), [Noctalia](https://noctalia.dev/) and Luciole together with a set of keyboard shortcuts, desktop settings and optional animated wallpapers.
 
-**Portable setup is in testing for v0.3.0.** [Try it in an Arch VM](#installation).
+[What’s new in v0.3.0](CHANGELOG.md#v030) · [Try Umbra in an Arch VM](#installation)
 
 ## Why Umbra?
 
@@ -28,7 +28,7 @@ Setting up a second desktop usually means choosing between copying a pile of mac
 
 ## Scope
 
-Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer upgrades packages and offers a greeter. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
+Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer performs a full system upgrade and offers a greeter. On eligible fresh greetd setups, optional GNOME Keyring integration changes greetd PAM to unlock the Login keyring at password sign-in. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
 
 The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity and LocalSend. We strongly recommend Umbriel Settings for monitor setup and Umbriel Keybinds for searching your shortcuts. Umbra enables scanning of included shortcut files. Orbit display recovery has been tested on a three-monitor CachyOS workstation.
 
@@ -80,3 +80,9 @@ Check the route before running `bash install.sh`. Read the [fresh Arch guide](do
 3. For animated wallpapers, complete the [optional Orbit setup](docs/orbit-fresh.md) after the desktop works.
 
 See [additional Wayland sessions](docs/session-integration.md) for the alongside trial and removal instructions.
+
+## License
+
+Umbra’s original code, configuration and documentation are available under the [MIT License](LICENSE). You can use, modify, distribute or sell them. Keep the copyright and permission notices with copies or substantial portions.
+
+Umbriel, Noctalia, Luciole, Orbit, community plugins and other third-party software retain their own licenses. Umbra is provided as is, without a commitment to support, maintenance or updates.
