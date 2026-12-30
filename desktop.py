@@ -6,6 +6,7 @@ invocation_dir = Path.cwd()
 os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
+terminal_file = "alacritty/alacritty.toml"
 layout_file = "umbriel/outputs.toml"
 main_file = "umbriel/config.toml"
 presets = ("standard", "personal")
@@ -80,7 +81,7 @@ def with_layout(action, path):
 
 def safe_destination(f):
     path = Path(f)
-    require(f in base_files or f in binding_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
+    require(f == terminal_file or f in base_files or f in binding_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
             and str(path) == f), f"Invalid backup path {f}")
     dest = cfg/path
     for parent in path.parents:
@@ -149,6 +150,14 @@ def portable(action, profile, preset, guided=None):
             selected[f] = checkout(f)
         if preset == "personal":
             selected["umbriel/personal.py"] = checkout("umbriel/personal.py")
+            if guided and not guided.startswith("minimal:"):
+                # Never shadow another Alacritty config, including a dangling link.
+                existing = (cfg/"alacritty", cfg/terminal_file, cfg/"alacritty.toml",
+                            Path.home()/".alacritty.toml", Path.home()/".config"/terminal_file,
+                            Path.home()/".config/alacritty.toml")
+                if action == "validate" or not any(
+                        p.is_symlink() or (p != cfg/"alacritty" and p.exists()) for p in existing):
+                    selected[terminal_file] = checkout(terminal_file)
         for key in (preset, "orbit"):
             selected[f"umbriel/bindings/{key}.toml"] = checkout(f"umbriel/portable/bindings/{key}.toml")
         for f, path in selected.items():

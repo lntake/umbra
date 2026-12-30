@@ -1,0 +1,24 @@
+[general]
+import = ["~/.config/alacritty/themes/noctalia.toml"]
+live_config_reload = true
+
+[window]
+dynamic_padding = true
+decorations = "Full"
+decorations_theme_variant = "Dark"
+opacity = 0.8
+
+[font]
+size = 9.0
+
+[font.normal]
+family = "monospace"
+style = "Regular"
+
+[font.bold]
+family = "monospace"
+style = "Bold"
+
+[font.italic]
+family = "monospace"
+style = "Italic"

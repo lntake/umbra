@@ -317,3 +317,12 @@ lockfile could not be verified. Keep the opt-in choice and existing source
 digest check. The [four dependency warnings](community.md#localsend-on-first-login)
 remain open. The successful 184.6 second build and hidden restart on the
 fresh Personal trial do not establish live network transfer behavior.
+
+## Personal terminal · 30 December 2026
+
+Umbriel 1.1.0 launches Alacritty. On the fresh cee70e3 trial Noctalia 5.8.0
+wrote only the import before its palette appeared. Keep its template and
+use [native Alacritty settings](https://alacritty.org/config-alacritty.html)
+for font and window preferences. No colour overrides or new startup hooks.
+See the fresh guide for verification and recovery. This follow-up changes
+the installer beyond the earlier metadata-only commit.

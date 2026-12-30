@@ -11,6 +11,8 @@ Umbra v0.3.0 brings a guided installer to Arch Linux and a separate Wayland sess
 
 ### Desktop changes
 
+- Fresh themed installs with Personal shortcuts include Alacritty preferences and import Noctalia’s palette. Existing terminal settings are preserved.
+
 - Choose Standard with Kitty or Personal with Alacritty. Select US or Swedish independently. Use Super+Shift+K to see shortcuts.
 - Notifications and on-screen controls follow the focused display. Media volume and Now Playing overlays are off. The audio visualizer stays visible during quiet passages. New profiles use a 300 ms lock-screen fade.
 - Orbit can start at login, switch between animated and static wallpaper and respond to power-saver mode. Fresh animated installs default to 30 FPS.

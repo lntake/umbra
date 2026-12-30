@@ -136,3 +136,12 @@ Keep the backup and keyring data. After a password login, check for
     busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Locked
 
 An existing keyring with a different password may still prompt.
+
+## Personal terminal
+
+On fresh Recommended and Personal desktops with Personal shortcuts, Umbra
+seeds Alacritty with 9 pt monospace, 80% opacity, dynamic padding and live
+reload. Existing TOML configurations are preserved. Minimal keeps native defaults.
+Noctalia generates the palette separately at `~/.config/alacritty/themes/noctalia.toml`.
+If Alacritty opened before that file existed, open a new window to check the colours.
+The seeded file participates in normal desktop rollback.

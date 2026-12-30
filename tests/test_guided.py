@@ -4,10 +4,14 @@ import tempfile, os, subprocess as sp, tomllib, unittest
 
 root=Path(__file__).resolve().parents[1]
 class Guided(unittest.TestCase):
-    def trial(self,preset,choices):
+    def trial(self,preset,choices,existing=None):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home=Path(tmp.name)
+        if existing:
+            path=home/'cfg'/existing
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text('# custom')
         stub=home/'umbriel'
         stub.write_text('#!/bin/sh\nexit 0\n')
         stub.chmod(0o700)
@@ -66,6 +70,22 @@ class Guided(unittest.TestCase):
         self.assertEqual(len(tomllib.loads((c/'umbriel/bindings/orbit.toml').read_text())['keybinds']),3)
         self.assertIn('ocr',(c/'umbriel/bindings/personal.toml').read_text())
         self.assertIn('Alacritty',(c/'noctalia/96-umbra-desktop.toml').read_text())
+        a=tomllib.loads((c/'alacritty/alacritty.toml').read_text())
+        self.assertEqual(a['general']['import'],['~/.config/alacritty/themes/noctalia.toml'])
+        self.assertTrue(a['general']['live_config_reload'])
+        self.assertNotIn('colors',a)
+        self.assertEqual(a['window']['opacity'],0.8)
+        self.assertEqual(a['font']['size'],9)
+        sp.run(['python','-IB','desktop.py','rollback'],cwd=root,check=True,
+               env=dict(os.environ,HOME=str(c.parent),XDG_CONFIG_HOME=str(c),XDG_STATE_HOME=str(c.parent/'state')))
+        self.assertFalse((c/'alacritty/alacritty.toml').exists())
+    def test_preserve_terminal(self):
+        for path in ('alacritty.toml','alacritty/alacritty.toml'):
+            c=self.trial('personal','recommended:us:none:no:no',path)
+            self.assertEqual((c/path).read_text(),'# custom')
+            self.assertEqual((c/'alacritty/alacritty.toml').exists(),path.startswith('alacritty/'))
+        c=self.trial('standard','personal:us:none:no:no')
+        self.assertFalse((c/'alacritty').exists())
     def test_community(self):
         c=self.trial('personal','personal:se:firefox:yes:yes:auto:cat,notes')
         d=tomllib.loads((c/'noctalia/96-umbra-desktop.toml').read_text())
@@ -75,6 +95,7 @@ class Guided(unittest.TestCase):
         c=self.trial('personal','minimal:us:none:no:no')
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
         self.assertFalse((c/'noctalia/96-umbra-desktop.toml').exists())
+        self.assertFalse((c/'alacritty').exists())
         self.assertNotIn('bindings/orbit.toml',(c/'umbriel/config.toml').read_text())
         keys=(c/'umbriel/bindings/personal.toml').read_text()
         self.assertNotIn('xdg-settings',keys)
