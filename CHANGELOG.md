@@ -1,6 +1,38 @@
 # Changelog
 
-## Unreleased
+## v0.3.0
+
+Umbra v0.3.0 brings a guided installer to Arch Linux and a separate Wayland session for compatible existing desktops. Both use Umbriel, Noctalia and Luciole.
+
+### Choose how to install
+
+- **Fresh Arch** — review the desktop, shortcuts, keyboard layout, browser and plugins before approving a full system upgrade. Set up Noctalia Greeter or start directly from a local console. Eligible fresh greetd installs can unlock GNOME Keyring at password login.
+- **Existing desktop** — add an isolated session with private Umbriel and Noctalia settings. Keep the existing login manager. Choose a clean profile or import supported settings. The original desktop stays available.
+
+### Desktop changes
+
+- Choose Standard with Kitty or Personal with Alacritty. Select US or Swedish independently. Use Super+Shift+K to see shortcuts.
+- Notifications and on-screen controls follow the focused display. Media volume and Now Playing overlays are off. The audio visualizer stays visible during quiet passages. New profiles use a 300 ms lock-screen fade.
+- Orbit can start at login, switch between animated and static wallpaper and respond to power-saver mode. Fresh animated installs default to 30 FPS.
+- Choose community plugins individually. LocalSend Plus builds its controller after setup, with visibility hidden and automatic acceptance disabled.
+
+### Before installing or upgrading
+
+Run `bash install.sh --plan` from the checkout. Check the route before making changes. Take a snapshot before a fresh trial. If an existing desktop reports `fresh`, stop.
+
+- **Migration** — `desktop.py validate` and `deploy` now default to portable profiles. Use `--legacy` for the old workstation workflow. Read the migration guide before updating legacy Orbit links. Existing profiles keep their settings.
+- **Recovery** — monitor imports accept display settings only. Rollback preserves unverified edits when backup metadata is missing. Greeter setup checks the saved configuration before replacing or restoring it. Package upgrades remain installed after file rollback.
+- **Permissions** — the installer leaves SSH and firewall configuration to you. Automatic greeter sync grants ongoing permission to update the shared login appearance. Optional plugins run as your account. LocalSend can listen on the network even when hidden. The reviewed optional controller still uses four yanked dependency versions. See the [dependency review](docs/community.md#localsend-on-first-login) before enabling it.
+- **Limitations** — fresh Orbit setup targets one display. The separate session route has been tested with three. VMware guests can encounter a blank greeter or desktop. Start with a disposable QEMU/KVM guest if possible.
+
+[Fresh installation](docs/fresh-install.md) · [Alongside installation](docs/session-integration.md) · [Migration and recovery](docs/portable-deployment.md) · [Plugin permissions](docs/community.md)
+
+Umbra’s original files are available under the MIT License. Third-party projects retain their own licenses. Umbra is provided as is, without a commitment to support or maintenance.
+
+## Earlier development log
+
+The entries below preserve the original development history across milestones. The release summary above describes the current behavior.
+
 - Limit monitor imports to display settings. Preserve unverified files during rollback when backup metadata is missing.
 - Check greetd configuration before replacement and recovery. Schedule optional LocalSend setup after greeter checks or just before direct launch.
 - Offer GNOME Keyring automatic unlock on fresh greetd installations, with a PAM backup and recovery on startup failure.

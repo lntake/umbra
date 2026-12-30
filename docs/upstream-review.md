@@ -300,3 +300,20 @@ to detect a failed executable launch. See tests/test_greeter_recovery.py for
 simulated failure cases. Repeat a fresh greeter install on a disposable VM
 after changing this sequence. See the [fresh guide](fresh-install.md) and
 [rollback procedure](portable-deployment.md#recovery) to undo changes.
+
+## v0.3.0 release scope · 30 December 2026
+
+The release metadata covers Umbra’s own files. [Umbriel](https://docs.noctalia.dev/umbriel/)
+1.1.0 continues to own the compositor and [Noctalia](https://docs.noctalia.dev/greeter/sync/)
+5.8.0 and Greeter 1.7.3 continue to own appearance sync. Their licensing and
+runtime behavior are unchanged. Orbit and community plugins are obtained
+separately. Check the release diff against the audited installer before tagging.
+Only LICENSE, README.md, CHANGELOG.md and this review should differ from that
+tree. Reverting the release metadata commit changes no installed configuration.
+
+The [LocalSend Plus catalog](https://noctalia.dev/plugins/community/localsend-plus)
+still lists 1.5.1 and describes a locked Cargo build. A newer controller
+lockfile could not be verified. Keep the opt-in choice and existing source
+digest check. The [four dependency warnings](community.md#localsend-on-first-login)
+remain open. The successful 184.6 second build and hidden restart on the
+fresh Personal trial do not establish live network transfer behavior.
