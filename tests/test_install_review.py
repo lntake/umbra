@@ -10,7 +10,7 @@ review = source[source.index('if ! review_install'):source.index('choices="$choi
 
 class Review(unittest.TestCase):
     def run_menu(self, answers, confirmation, plugins=''):
-        script = 'set -eu\nconsole=/dev/tty2\nunset SSH_CONNECTION\n' + menus + """
+        script = 'set -eu\nsource ./keyring.sh\nconsole=/dev/tty2\nunset SSH_CONNECTION\n' + menus + """
 greeter_theme=no
 if [[ $mode == greeter ]]; then greeter_theme=auto; fi
 widgets=none

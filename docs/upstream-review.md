@@ -270,3 +270,14 @@ with each preset. Pause and resume playback and check focus on two displays
 using new notifications and OSDs. Existing popups stay on their original
 display. To undo, restore the previous settings or the pre-install VM snapshot.
 Changing the checkout does not migrate installed profiles.
+
+## Credential storage · 30 December 2026
+
+[Noctalia Greeter](https://docs.noctalia.dev/greeter/troubleshooting/)
+documents the optional PAM auth rule and session auto_start rule for
+greetd. Umbriel 1.1.0 starts the desktop after authentication. No extra
+compositor hook, daemon or password handling is needed. UmbraLab with
+Noctalia Greeter 1.7.3, greetd 0.10.3 and libsecret 0.21.8.2 passed a manual
+trial across two password logins. The Login collection was unlocked and a
+disposable credential survived reboot and was cleared. The fresh installer
+path still needs a separate VM run. See the fresh guide for undo and checks.
