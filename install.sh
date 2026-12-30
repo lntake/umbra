@@ -131,6 +131,10 @@ review_install() {
         if [[ $greeter_theme == auto ]]; then sync='Automatic, persistent appearance permission'; fi
     fi
     printf '\n===== Review installation =====\n'
+    echo 'Fastfetch on terminal open (existing terminal configurations preserved)'
+    if [[ $preset == personal && $profile != minimal ]]; then
+        echo 'Personal terminal includes Fish, Starship, Eza, Bat and JetBrains Mono Nerd Font'
+    fi
     printf '%-20s %s\n' Desktop "${profile^}" Shortcuts "${preset^}" Terminal "$terminal" \
         Keyboard "$keyboard_name" Browser "${browser^}" Wallpaper "$wallpaper" \
         'Power-saver hook' "$hook" OCR "$recognition" Startup "$startup" 'Greeter sync' "$sync" 'Credential store' "$keyring"
@@ -224,7 +228,13 @@ if [[ $mode == greeter ]]; then
     fi
 fi
 mapfile -t packages < docs/arch-packages.txt
-if [[ $preset == personal ]]; then packages+=(alacritty); fi
+packages+=(fastfetch)
+if [[ $preset == personal ]]; then
+    packages+=(alacritty)
+    if [[ $profile != minimal ]]; then
+        packages+=(fish starship eza bat less ttf-jetbrains-mono-nerd)
+    fi
+fi
 if [[ $mode == greeter ]]; then
     [[ $console != /dev/tty1 ]] || die 'Use SSH or tty2 for the greeter, or choose 2 here.'
     free_console

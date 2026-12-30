@@ -1,0 +1,3 @@
+[terminal.shell]
+program = "/usr/bin/bash"
+args = ["-c", 'fastfetch; exec "${SHELL:-/usr/bin/bash}"']

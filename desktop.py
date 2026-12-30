@@ -7,6 +7,8 @@ os.chdir(root)
 cfg = Path(os.getenv("XDG_CONFIG_HOME") or Path.home()/".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"umbra-backups"
 terminal_file = "alacritty/alacritty.toml"
+prompt_file = "alacritty/starship.toml"
+kitty_file = "kitty/kitty.conf"
 layout_file = "umbriel/outputs.toml"
 main_file = "umbriel/config.toml"
 presets = ("standard", "personal")
@@ -81,7 +83,7 @@ def with_layout(action, path):
 
 def safe_destination(f):
     path = Path(f)
-    require(f == terminal_file or f in base_files or f in binding_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
+    require(f in (terminal_file, prompt_file, kitty_file) or f in base_files or f in binding_files or (path.parent == Path("noctalia") and path.suffix == ".toml"
             and str(path) == f), f"Invalid backup path {f}")
     dest = cfg/path
     for parent in path.parents:
@@ -150,13 +152,22 @@ def portable(action, profile, preset, guided=None):
             selected[f] = checkout(f)
         if preset == "personal":
             selected["umbriel/personal.py"] = checkout("umbriel/personal.py")
-            if guided and not guided.startswith("minimal:"):
-                # Never shadow another Alacritty config, including a dangling link.
-                existing = (cfg/"alacritty", cfg/terminal_file, cfg/"alacritty.toml",
-                            Path.home()/".alacritty.toml", Path.home()/".config"/terminal_file,
-                            Path.home()/".config/alacritty.toml")
-                if action == "validate" or not any(
-                        p.is_symlink() or (p != cfg/"alacritty" and p.exists()) for p in existing):
+        if guided:
+            def available(name, *alternatives):
+                paths = (cfg/name, *alternatives)
+                return action == "validate" or not (
+                    (cfg/name).parent.is_symlink() or
+                    any(p.exists() or p.is_symlink() for p in paths))
+            if available(kitty_file):
+                selected[kitty_file] = checkout(kitty_file)
+            if preset == "personal" and available(terminal_file, cfg/"alacritty.toml",
+                    Path.home()/".alacritty.toml", Path.home()/".config"/terminal_file,
+                    Path.home()/".config/alacritty.toml"):
+                if guided.startswith("minimal:"):
+                    selected[terminal_file] = checkout("alacritty/minimal.toml")
+                else:
+                    if available(prompt_file):
+                        selected[prompt_file] = checkout(prompt_file)
                     selected[terminal_file] = checkout(terminal_file)
         for key in (preset, "orbit"):
             selected[f"umbriel/bindings/{key}.toml"] = checkout(f"umbriel/portable/bindings/{key}.toml")
@@ -165,7 +176,7 @@ def portable(action, profile, preset, guided=None):
             data = (stage/f).read_text()
             if f.endswith(".toml"):
                 tomllib.loads(data)
-            else:
+            elif f.endswith(".py"):
                 compile(data, f, "exec")
         if profile is not None:
             check_layout(stage/layout_file)

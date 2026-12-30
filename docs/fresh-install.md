@@ -140,8 +140,19 @@ An existing keyring with a different password may still prompt.
 ## Personal terminal
 
 On fresh Recommended and Personal desktops with Personal shortcuts, Umbra
-seeds Alacritty with 9 pt monospace, 80% opacity, dynamic padding and live
+seeds Alacritty with 9 pt JetBrains Mono Nerd Font, 80% opacity, dynamic padding and live
 reload. Existing TOML configurations are preserved. Minimal keeps native defaults.
 Noctalia generates the palette separately at `~/.config/alacritty/themes/noctalia.toml`.
 If Alacritty opened before that file existed, open a new window to check the colours.
 The seeded file participates in normal desktop rollback.
+
+## Terminal startup
+
+All fresh desktop choices include Fastfetch on normal terminal startup,
+including Minimal. Existing terminal files are preserved. With Personal
+shortcuts on Recommended or Personal, Alacritty runs Fish with a compact
+Starship prompt, Eza listings, Bat for manual pages and a Nerd Font.
+Kitty and Minimal use the login shell. SSH and direct commands stay unchanged.
+Open a new terminal to verify one greeting. Use desktop rollback for new
+configuration files. Package installation is separate. Alongside sessions
+continue to use the host terminal setup.
