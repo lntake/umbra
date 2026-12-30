@@ -8,6 +8,11 @@ Umbriel 1.1.0 provides start-umbriel and its session entry. Noctalia 5.8 starts 
 
 Check for a visible greeter, successful password login, the shell, Super+Enter, Super+Shift+K and a second login after reboot. Process checks alone cannot confirm rendering. If startup fails use SSH to inspect `sudo journalctl -b -u greetd.service --no-pager`. The installer attempts to disable its new greetd service and restore the saved config and console when startup checks fail. It leaves packages and deployed desktop files installed.
 
+Umbra compares the current greetd file with the saved original before replacing
+it. If startup fails, it restores the original only when the file still matches
+`config.enabled` in the printed backup. If the file changed or became a link,
+inspect it and preserve any changes before attempting manual recovery.
+
 For manual recovery from SSH after this fresh greeter installation, use the actual printed backup directory in place of BACKUP. Disable only a service enabled by this trial.
 
     sudo systemctl disable --now greetd.service
@@ -63,7 +68,12 @@ build took about three minutes and peaked at 1.7 GiB. Actual times vary.
 Noctalia notifications are best effort. Follow the setup journal with
 `journalctl --user -b -fu umbra-localsend-setup.service`. Ctrl+C stops
 following the journal and leaves setup running. A completed transient unit
-can disappear from systemctl. See [verification](community.md#localsend-on-first-login).
+can disappear from systemctl. The setup job starts after the two greeter
+startup checks, or immediately before direct launch. It waits up to 15 minutes
+for the plugin settings. If scheduling fails or that wait expires, sign in,
+check the journal and confirm setup is inactive and no controller is installed.
+Then run `python -IB first_login.py --build` from the checkout as the desktop
+user. See [verification](community.md#localsend-on-first-login).
 
 
 Umbra applies its theme after the first desktop sign-in. Both modes request a static wallpaper, palette and display layout for the next login. These are visible to other users. The lock screen inherits the desktop wallpaper independently and does not capture windows. A dark purple background is used until Orbit supplies a validated snapshot, or permanently for static installations unless changed.
@@ -71,7 +81,7 @@ Umbra applies its theme after the first desktop sign-in. Both modes request a st
 1. Match desktop automatically (recommended). After the initial request, Noctalia 5.8 handles subsequent wallpaper, colour, mode and font changes using shell.greeter_sync.auto_sync. The installer enables the packaged Noctalia Greeter appearance-only rule for the installing account. This is persistent and permits programs in that active local session to update the shared greeter appearance without another prompt. It does not enable automatic sign-in.
 2. Apply Umbra theme once. Only the initial update is requested. Later changes still affect the desktop and lock screen.
 
-Umbriel launches the static first-login check. Orbit uses its existing sync job. Both require global wallpaper support. Approve only expected authentication prompts. Only the automatic choice requests a managed permission. No custom rule, privilege override or PAM change is installed. A submitted request is consumed even if declined. Check Settings → Lock Screen → Auto-Sync Greeter to change the selection later. Verify after logout. Existing greeter state is backed up alongside the greetd configuration. Restore the VM snapshot for full recovery.
+Umbriel launches the static first-login check. Orbit uses its existing sync job. Both require global wallpaper support. Approve only expected authentication prompts. Only the automatic choice requests a managed permission. Appearance sync leaves PAM alone. Choosing automatic keyring unlock separately changes greetd PAM. A submitted request is consumed even if declined. Search Noctalia settings for Auto-Sync Greeter to change the selection later. Verify after logout. Existing greeter state is backed up alongside the greetd configuration. Restore the VM snapshot for full recovery.
 
 ## Remote access
 

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Limit monitor imports to display settings. Preserve unverified files during rollback when backup metadata is missing.
+- Check greetd configuration before replacement and recovery. Schedule optional LocalSend setup after greeter checks or just before direct launch.
 - Offer GNOME Keyring automatic unlock on fresh greetd installations, with a PAM backup and recovery on startup failure.
 - Mark default choices and review fresh installation settings and plugin selections before the download and system upgrade. Require explicit confirmation.
 - Choose US or Swedish independently of shortcuts. Adjust resize keys for the chosen layout in newly generated profiles.

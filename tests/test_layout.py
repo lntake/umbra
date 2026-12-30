@@ -83,6 +83,29 @@ class Layout(unittest.TestCase):
         self.assertEqual(dest.read_text(), "previous")
         self.assertFalse((self.cfg/"noctalia/94-polkit.toml").exists())
 
+    def test_missing_hashes_never_delete_later_files(self):
+        self.invoke("deploy", self.profile)
+        backup = next((self.state/"umbra-backups").glob("tmp*"))
+        hashes = backup/"deployed.json"
+        hashes.unlink()
+        dest = self.cfg/self.output
+        dest.write_text("later edit")
+        with self.assertRaisesRegex(SystemExit, "Preserve later edit"):
+            self.invoke("rollback")
+        self.assertEqual(dest.read_text(), "later edit")
+        self.assertTrue((self.cfg/"umbriel/config.toml").exists())
+        hashes.symlink_to(backup/"missing")
+        with self.assertRaisesRegex(SystemExit, "Invalid backup metadata"):
+            self.invoke("rollback")
+
+    def test_reject_unrelated_monitor_settings(self):
+        for extra in ('[general]\nautostart=["extra"]', '[keybinds]', '[include]'):
+            self.profile.write_text(self.original + extra)
+            with self.assertRaisesRegex(SystemExit, "Monitor profiles"):
+                self.invoke("deploy", self.profile)
+        self.assertFalse(self.cfg.exists())
+        self.assertFalse(self.state.exists())
+
     def test_invalid(self):
         for text in ("snapshot_version = 2", '[general]\nxwayland_primary_output="DP-2"\n[output.DP-1]'):
             self.profile.write_text(text)

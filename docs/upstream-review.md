@@ -5,7 +5,7 @@
 This is a decision record, not a deployment. Baseline evidence includes the
 initial checkout archive, deployment and bindings patches, fish functions,
 hardware script, Orbit portal and CLI tests, and live desktop reports through
-the animation shortcut. The last confirmed Git HEAD was 6c4050e plus local
+the animation shortcut. The initial review used 6c4050e plus local
 animation changes. Reconcile archived files with the actual branch before
 removing anything. Shell observations cover Noctalia 5.8.0, Umbriel 1.1.0,
 Luciole 1.2.0 and Orbit control API v1. Umbriel links track current upstream.
@@ -279,5 +279,24 @@ greetd. Umbriel 1.1.0 starts the desktop after authentication. No extra
 compositor hook, daemon or password handling is needed. UmbraLab with
 Noctalia Greeter 1.7.3, greetd 0.10.3 and libsecret 0.21.8.2 passed a manual
 trial across two password logins. The Login collection was unlocked and a
-disposable credential survived reboot and was cleared. The fresh installer
-path still needs a separate VM run. See the fresh guide for undo and checks.
+disposable credential survived reboot and was cleared. Fresh Personal at 542b17d also passed
+on UmbraLab with GNOME Keyring 1:51.1-1. After reboot, the Login collection
+was locked before graphical login and unlocked after password sign-in. See the fresh guide for undo and checks.
+
+## Installer recovery review · 30 December 2026
+
+[Umbriel](https://docs.noctalia.dev/umbriel/) 1.1.0 validates compositor
+configuration. [Noctalia](https://docs.noctalia.dev/greeter/sync/) 5.8.0
+and its Greeter 1.7.3 handle appearance sync. Umbra owns the monitor import
+boundary, deployment manifest and changes to greetd 0.10.3 configuration.
+Check those files before writing or restoring them. Keep native validation
+and user-owned monitor layouts. The pre-release tests in test_layout.py
+and tests/portable.py cover missing metadata and later edits.
+
+[systemd-run](https://man.archlinux.org/man/systemd-run.1.en) starts detached
+services independently of the calling installer. Submit the selected LocalSend
+job only after greeter startup checks or just before direct launch. Use Type=exec
+to detect a failed executable launch. See tests/test_greeter_recovery.py for
+simulated failure cases. Repeat a fresh greeter install on a disposable VM
+after changing this sequence. See the [fresh guide](fresh-install.md) and
+[rollback procedure](portable-deployment.md#recovery) to undo changes.
