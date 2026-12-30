@@ -1,4 +1,57 @@
-# Orbit on a fresh single-output VM
+# Orbit on fresh installations
+
+## Guided multi-monitor setup
+
+Select animated wallpaper in the fresh installer. The installer uses its existing
+pinned source checkout to build a second renderer under the user libexec
+directory. Build failure leaves stock Orbit installed. The user service
+runs a short launcher, which replaces itself with the selected renderer.
+It uses the original renderer with one display, other shaders, a changed
+wave file, disabled scaling or unavailable geometry. No permanent shader
+edits, second wallpaper service or machine-specific layout are required.
+
+With multi-monitor scaling enabled and the bundled wave selected, aligned
+displays share a horizontal canvas. Displays above or below use another row.
+After moving or reconnecting displays, restart the active renderer with
+`systemctl --user try-restart orbit-wallpaper-engine.service` to recompute
+geometry. Live rearrangement, mixed scaling, rotation and multi-display
+power-saver transitions need hardware testing. The existing single-output
+freeze/resume routine is not extended to multiple displays.
+
+The multi-output path keeps Noctalia backgrounds mapped for static fallback.
+It leaves the global wallpaper alone. First-login synchronization checks
+the renderer invocation, mapped outputs and each assigned snapshot twice
+before consuming the pending appearance request. A mismatch leaves it for
+the next sync. Automatic mode enables Noctalia's own subsequent updates.
+
+Verify on a fresh account with `umbriel outputs --json`, `umbriel layers`,
+`~/.local/bin/orbit-wallpaper-control status --json` and
+`noctalia msg config-get shell.greeter_sync.auto_sync`. Confirm a continuous
+wave across each horizontal seam, a themed greeter after logout and the
+same result after reboot. Test once-only and automatic modes separately.
+If the request remains pending, check `journalctl --user -b -u umbra-orbit-sync.service`
+and `~/.local/state/umbra-orbit/greeter-request`. After correcting the cause,
+`systemctl --user start umbra-orbit-sync.service` retries a pending request.
+
+Existing installs do not need a reinstall. Keep a working standalone
+wave-rows override. Git updates leave it in place. Do not stack overrides.
+For rollback on a **new guided install only**, run this from its checkout in
+Fish. The target check protects the earlier standalone override.
+
+```fish
+set drop ~/.config/systemd/user/orbit-wallpaper-engine.service.d/96-umbra-rows.conf
+test -L "$drop"
+and test (readlink -f "$drop") = (realpath orbit/portable/96-umbra-rows.conf)
+and unlink "$drop"
+and systemctl --user daemon-reload
+and systemctl --user try-restart orbit-wallpaper-engine.service
+```
+
+This leaves the original renderer and snapshots in place. Restore the link
+to the same checkout and reload the user manager to re-enable row handling.
+Remove this drop-in before deleting its launcher or moving the checkout.
+
+## Manual single-output VM trial
 
 Use a disposable Arch account after [portable deployment](portable-deployment.md)
 and a working Umbriel login. Take a VM snapshot. Use default HOME-relative

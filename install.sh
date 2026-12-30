@@ -219,7 +219,7 @@ orbit=no
 power=no
 ocr=no
 if [[ $profile != minimal ]]; then
-    w=$(choose 'Wallpaper • Orbit requires a single display' 1 'Animated 30 FPS with power-saver hook' 'Animated 30 FPS without power hook' 'Static Noctalia')
+    w=$(choose 'Wallpaper • Orbit spans adjacent displays' 1 'Animated 30 FPS with power-saver hook' 'Animated 30 FPS without power hook' 'Static Noctalia')
     if [[ $w != 3 ]]; then orbit=yes; fi
     if [[ $w == 1 ]]; then power=yes; fi
 fi
@@ -347,6 +347,12 @@ if [[ $orbit == yes ]]; then
         printf '\nORBIT_WALLPAPER_TARGET_FPS=30\n' >> "$o/config"
         ln -sT "$PWD/orbit/portable/95-umbra.conf" "$d/95-umbra.conf"
         ln -sT "$PWD/orbit/portal.py" "$lib/portal.py"
+        if python -IB orbit/fresh_rows.py build "$src"; then
+            ln -sT "$PWD/orbit/fresh_rows.py" "$lib/fresh_rows.py"
+            ln -sT "$PWD/orbit/portable/96-umbra-rows.conf" "$d/96-umbra-rows.conf"
+        else
+            echo 'Multi-display correction unavailable. Keeping the stock Orbit renderer.' >&2
+        fi
         for f in umbra-orbit-login.service umbra-orbit-sync.service umbra-orbit-sync.path; do
             ln -sT "$PWD/orbit/$f" "$u/$f"
         done

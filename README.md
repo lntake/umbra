@@ -44,6 +44,8 @@ LocalSend opens a network listener. Review your firewall before enabling it. SSH
 
 If you enabled the optional Umbriel Settings plugin, open it from the Noctalia bar and choose **Outputs**. Drag displays to match your desk. Select a display to change its resolution or refresh rate. Choose **Try**, then **Keep** if the layout looks right. If the bar shortcut is missing, run `noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main`.
 
+Fresh Orbit installs align the bundled wave across horizontal rows with multi-monitor scaling enabled. See [display setup and recovery](docs/orbit-fresh.md).
+
 ## Configuration
 
 Start with **Standard** for Kitty and the default browser. Choose **Personal** for Alacritty and Helium when installed or available as `cachyos/helium-browser-bin`. Other fresh profiles default to Firefox. Choose US or Swedish separately. Review the selected settings and plugins before confirming the system upgrade.

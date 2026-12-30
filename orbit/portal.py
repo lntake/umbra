@@ -661,7 +661,7 @@ def login():
     run('systemctl', '--user', 'start', 'umbra-orbit-sync.service')
 
 
-def request_greeter(static=False):
+def request_greeter(static=False, *, targets=None, invocation=None):
     """Submit one initial request. Noctalia owns any subsequent updates."""
     ticket = state/'greeter-request'
     if ticket.is_symlink() or not ticket.is_file():
@@ -687,15 +687,27 @@ def request_greeter(static=False):
         if static:
             return session() and global_wallpaper() and run('noctalia','msg','wallpaper-get').lower() == 'color:#241738'
         names = portable_outputs()
+        if targets is not None and names != sorted(targets):
+            return False
+        if len(names) > 1:
+            # sync_portable has validated these per-output PNGs. The global
+            # wallpaper is deliberately left alone on multi-display desktops.
+            return (bool(targets) and session() and native_surface()
+                    and global_wallpaper() and not static_record.exists()
+                    and invocation == renderer_id() and portable_ready()
+                    and all(mapped(n, 'orbit-wallpaper-engine') and
+                            run('noctalia', 'msg', 'wallpaper-get', n) == str(targets[n])
+                            for n in names))
         return (session() and len(names) == 1 and native_surface()
                 and owned_surface() == names[0] and global_wallpaper()
                 and not static_record.exists() and mapped(names[0], 'orbit-wallpaper-engine')
                 and wallpaper() == run('noctalia', 'msg', 'wallpaper-get', names[0]))
     if not ready():
         return
-    first = None if static else wallpaper()
+    check_default = not static and (targets is None or len(targets) == 1)
+    first = wallpaper() if check_default else None
     time.sleep(2)
-    if not ready() or (not static and first != wallpaper()):
+    if not ready() or (check_default and first != wallpaper()):
         return
     # Consume before launching so cancellation cannot create a prompt loop.
     ticket.unlink()
@@ -758,7 +770,7 @@ def sync_portable():
                 take_surface()
 
     try:
-        request_greeter()
+        request_greeter(targets=targets, invocation=before)
     except Exception as error:
         print(f'Greeter sync unconfirmed: {error}', file=sys.stderr)
 

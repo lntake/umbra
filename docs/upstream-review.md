@@ -361,3 +361,18 @@ template and post-hook use Chromium BrowserThemeColor with dynamic refresh.
 The CachyOS package listing matched the earlier 0.23.4.1-1 test version.
 Preselect Enable for Helium colour sync and show the choice before final confirmation. Verify the policy
 and two live updates using helium.md. No new daemon or alongside change. See fresh-install.md for verification.
+
+## Fresh Orbit rows and first greeter sync
+
+[Umbriel outputs](https://docs.noctalia.dev/umbriel/outputs/) provide the
+logical layout. [Orbit v0.2.0](https://github.com/CleanShirtUK/orbit-wallpaper-engine/blob/v0.2.0/renderer.c)
+accepts a shader path but ignores output-management positions. Reuse the
+alongside correction and row planner unchanged. Retain the service and its
+control endpoints. Retire the patch when upstream works on the same staggered
+layout. [Noctalia Greeter](https://docs.noctalia.dev/greeter/sync/) owns
+appearance synchronization. The 5.8.0 shell and 1.7.3 greeter are the
+project baseline. Preserve validated per-monitor assignments on multiple
+outputs. The standalone override passed a physical three-monitor cold boot
+with Umbriel 1.1.0. Manual sync fixed the appearance there. The guided
+build and automatic first sync still need a clean physical trial.
+See orbit-fresh.md for checks, limitations and rollback.
