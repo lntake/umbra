@@ -11,6 +11,8 @@ Umbra v0.3.0 brings a guided installer to Arch Linux and a separate Wayland sess
 
 ### Desktop changes
 
+- Fastfetch opens with every fresh terminal preset, including Minimal. Themed Personal terminals include Fish, Starship, Eza, Bat and JetBrains Mono Nerd Font.
+
 - Fresh themed installs with Personal shortcuts include Alacritty preferences and import Noctalia’s palette. Existing terminal settings are preserved.
 
 - Choose Standard with Kitty or Personal with Alacritty. Select US or Swedish independently. Use Super+Shift+K to see shortcuts.

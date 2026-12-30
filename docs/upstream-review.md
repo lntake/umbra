@@ -326,3 +326,11 @@ use [native Alacritty settings](https://alacritty.org/config-alacritty.html)
 for font and window preferences. No colour overrides or new startup hooks.
 See the fresh guide for verification and recovery. This follow-up changes
 the installer beyond the earlier metadata-only commit.
+
+## Terminal startup
+
+Umbriel 1.1.0 launches the selected terminal. Noctalia 5.8.0 supplies the
+palette. Use native [Kitty shell](https://sw.kovidgoyal.net/kitty/conf/) and
+Alacritty terminal.shell settings for Fastfetch, and Fish --init-command
+for the Personal prompt. No login shell changes or duplicate Fish greeting
+files. Verify new windows and rollback as described in the fresh guide.

@@ -23,6 +23,8 @@ class Guided(unittest.TestCase):
                 cwd=root,env=env,check=True)
         self.assertEqual(tomllib.loads((home/'cfg/umbriel/config.toml').read_text())['layout']['mode'],'dwindle')
         self.assertEqual(len(list((home/'state/umbra-backups').glob('tmp*'))),1)
+        if existing != 'kitty/kitty.conf':
+            self.assertIn('fastfetch;', (home/'cfg/kitty/kitty.conf').read_text())
         return home/'cfg'
     def test_invalid_shell_stops_before_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -76,6 +78,9 @@ class Guided(unittest.TestCase):
         self.assertNotIn('colors',a)
         self.assertEqual(a['window']['opacity'],0.8)
         self.assertEqual(a['font']['size'],9)
+        self.assertEqual(a['terminal']['shell']['program'],'/usr/bin/fish')
+        self.assertEqual(a['terminal']['shell']['args'][1].count('fastfetch'),1)
+        self.assertIn('git_branch',(c/'alacritty/starship.toml').read_text())
         sp.run(['python','-IB','desktop.py','rollback'],cwd=root,check=True,
                env=dict(os.environ,HOME=str(c.parent),XDG_CONFIG_HOME=str(c),XDG_STATE_HOME=str(c.parent/'state')))
         self.assertFalse((c/'alacritty/alacritty.toml').exists())
@@ -86,6 +91,9 @@ class Guided(unittest.TestCase):
             self.assertEqual((c/'alacritty/alacritty.toml').exists(),path.startswith('alacritty/'))
         c=self.trial('standard','personal:us:none:no:no')
         self.assertFalse((c/'alacritty').exists())
+    def test_kitty_preserved(self):
+        c=self.trial('standard','minimal:us:none:no:no','kitty/kitty.conf')
+        self.assertEqual((c/'kitty/kitty.conf').read_text(),'# custom')
     def test_community(self):
         c=self.trial('personal','personal:se:firefox:yes:yes:auto:cat,notes')
         d=tomllib.loads((c/'noctalia/96-umbra-desktop.toml').read_text())
@@ -95,7 +103,9 @@ class Guided(unittest.TestCase):
         c=self.trial('personal','minimal:us:none:no:no')
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
         self.assertFalse((c/'noctalia/96-umbra-desktop.toml').exists())
-        self.assertFalse((c/'alacritty').exists())
+        terminal=tomllib.loads((c/'alacritty/alacritty.toml').read_text())
+        self.assertIn('fastfetch;',terminal['terminal']['shell']['args'][1])
+        self.assertNotIn('font',terminal)
         self.assertNotIn('bindings/orbit.toml',(c/'umbriel/config.toml').read_text())
         keys=(c/'umbriel/bindings/personal.toml').read_text()
         self.assertNotIn('xdg-settings',keys)

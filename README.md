@@ -86,3 +86,14 @@ See [additional Wayland sessions](docs/session-integration.md) for the alongside
 Umbra’s original code, configuration and documentation are available under the [MIT License](LICENSE). You can use, modify, distribute or sell them. Keep the copyright and permission notices with copies or substantial portions.
 
 Umbriel, Noctalia, Luciole, Orbit, community plugins and other third-party software retain their own licenses. Umbra is provided as is, without a commitment to support, maintenance or updates.
+
+## Terminal startup
+
+All fresh desktop choices include Fastfetch on normal terminal startup,
+including Minimal. Existing terminal files are preserved. With Personal
+shortcuts on Recommended or Personal, Alacritty runs Fish with a compact
+Starship prompt, Eza listings, Bat for manual pages and a Nerd Font.
+Kitty and Minimal use the login shell. SSH and direct commands stay unchanged.
+Open a new terminal to verify one greeting. Use desktop rollback for new
+configuration files. Package installation is separate. Alongside sessions
+continue to use the host terminal setup.
