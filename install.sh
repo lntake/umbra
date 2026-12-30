@@ -37,7 +37,13 @@ fi
 stage=preflight
 target_changed=0
 backup=
+candidate=
 armed=0
+starting=0
+config=/etc/greetd/config.toml
+config_matches() {
+    sudo test -f "$config" && sudo test ! -L "$config" && sudo cmp -s -- "$1" "$config"
+}
 request="$HOME/.local/state/umbra-orbit/greeter-request"
 request_id=
 source ./greeter-auth.sh
@@ -47,6 +53,7 @@ finish() {
     local rc=$?
     (( rc )) || return 0
     set +e
+    if [[ -n $candidate ]]; then rm -f -- "$candidate"; fi
     printf 'Stopped during %s. No reboot requested.\n' "$stage" >&2
     if [[ -n $request_id && -f $request && ! -L $request ]] &&
        [[ $(stat -c '%d:%i:%z' -- "$request") == "$request_id" ]] &&
@@ -57,10 +64,16 @@ finish() {
     undo_keyring || echo "Check greetd PAM manually against $backup/pam.original" >&2
     if (( armed )); then
         printf 'Undoing graphical login. Original config in %s\n' "$backup" >&2
-        sudo systemctl disable --now greetd.service
-        sudo cp -a -- "$backup/config.toml" /etc/greetd/config.toml
+        if (( starting )); then sudo systemctl disable --now greetd.service; fi
+        if config_matches "$backup/config.enabled"; then
+            sudo cp -a -- "$backup/config.toml" "$backup/config.restore" &&
+                sudo mv -T -- "$backup/config.restore" "$config" ||
+                echo "Could not restore $config. Review $backup" >&2
+        elif ! config_matches "$backup/config.toml"; then
+            echo "Preserving unexpected $config. Compare with $backup/config.toml" >&2
+        fi
         if (( target_changed )); then sudo systemctl set-default multi-user.target; fi
-        sudo systemctl start getty@tty1.service
+        if (( starting )); then sudo systemctl start getty@tty1.service; fi
     fi
 }
 trap finish EXIT
@@ -338,13 +351,17 @@ if [[ $widgets != none ]]; then
     echo 'First login needs internet access to download community plugins.'
     echo 'Some widgets may appear together after a delay. You can use the desktop meanwhile.'
 fi
-if [[ ,$widgets, == *,send,* ]]; then
-    echo 'LocalSend builds once in the background. Stay signed in until it finishes.'
-    echo 'Follow progress in a terminal with journalctl --user -b -fu umbra-localsend-setup.service'
-    stage='LocalSend first login setup'
-    systemd-run --user --collect --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build
-fi
+start_localsend() {
+    [[ ,$widgets, == *,send,* ]] || return 0
+    if systemd-run --user --collect --property=Type=exec --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build; then
+        echo 'LocalSend builds once in the background. Stay signed in until it finishes.'
+        echo 'Follow progress in a terminal with journalctl --user -b -fu umbra-localsend-setup.service'
+    else
+        echo 'LocalSend setup was not scheduled. Check the user journal and see docs/fresh-install.md for recovery.' >&2
+    fi
+}
 if [[ $mode == direct ]]; then
+    start_localsend
     stage='local startup'
     echo 'Opening Umbriel. Super+Shift+K shows shortcuts. Run start-umbriel after future text logins.'
     exec start-umbriel
@@ -397,20 +414,27 @@ if [[ $install_keyring == yes ]]; then
     stage='greetd keyring integration'
     enable_keyring || die 'Cannot safely configure greetd PAM. Review the greeter backup.'
 fi
-armed=1
-sudo install -m 0644 -o root -g root "$candidate" /etc/greetd/config.toml
+stage='greetd configuration'
+sudo install -m 0644 -o root -g root "$candidate" "$backup/config.enabled"
 rm -f -- "$candidate"
+candidate=
+sudo cp -a -- "$backup/config.enabled" "$backup/config.next"
+config_matches "$backup/config.toml" || die "Configuration changed. Review $config and $backup"
+armed=1
+sudo mv -T -- "$backup/config.next" "$config"
 stage='graphical login'
 if [[ $target == multi-user.target ]]; then
-    target_changed=1
     sudo systemctl set-default graphical.target
+    target_changed=1
 fi
+starting=1
 sudo systemctl enable --now greetd.service
 for i in {1..15}; do
     if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
         sleep 3
         if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
             armed=0
+            start_localsend
             echo 'Greeter process running. Open the machine console and sign in to Umbriel.'
             echo 'Super+Enter opens a terminal. Super+Shift+K shows shortcuts.'
             exit 0

@@ -30,7 +30,8 @@ Orbit v0.2.0 lifecycle and power management are independent of file selection.
 
 Validate checks a fresh template, ignoring the destination. Deploy additionally
 stages existing local outputs.toml and noctalia.toml when present. Use self-contained
-layout files. Relative nested includes outside the staged files can fail validation.
+layout files. Only connector tables under `[output]` and an optional
+`general.xwayland_primary_output` are accepted in a monitor import.
 The explicit profile must be a regular non-symlink containing a nonempty output
 table and a valid primary reference if supplied. Paths resolve from the calling directory.
 
@@ -72,8 +73,10 @@ that deployment. Empty directories can remain. New backups record deployed
 file hashes in deployed.json. A later content edit stops the entire rollback
 before it writes. Save the edited file outside the managed directories and
 retry. Missing files and already restored contents are accepted to allow
-recovery from an interruption. Old backups without hashes cannot detect later
-edits. Recovery does not restore metadata. No full desktop migration is implied.
+recovery from an interruption. Without deployed hashes, rollback only accepts missing files or
+contents matching the saved originals. Move other files aside first. If the
+manifest is missing but deployed hashes remain, recover the original manifest
+or restore the saved files manually. Keep the backup intact. Recovery does not restore metadata. No full desktop migration is implied.
 Use --legacy only for the historical workstation validate/deploy route, which
 overwrites managed files. The default legacy outputs file delegates placement to Umbriel. Deployment keeps a local regular outputs.toml unless you supply --monitors or replace the checkout default with a captured layout. The separate capture command rewrites tracked outputs. Keep captures private.
 

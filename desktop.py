@@ -57,8 +57,11 @@ def check_layout(path):
     require(isinstance(outputs, dict) and outputs and all(isinstance(v, dict) for v in outputs.values()),
             "Expected an [output] table with at least one connector")
     general = layout.get("general", {})
-    require(isinstance(general, dict) and
-            ("xwayland_primary_output" not in general or general["xwayland_primary_output"] in outputs),
+    require(layout.keys() <= {"general", "output"} and isinstance(general, dict)
+            and general.keys() <= {"xwayland_primary_output"},
+            "Monitor profiles may only set outputs and general.xwayland_primary_output")
+    primary = general.get("xwayland_primary_output")
+    require(primary is None or (isinstance(primary, str) and primary in outputs),
             "Primary output must reference a configured connector")
 
 def native_validate(source):
@@ -243,11 +246,15 @@ def rollback():
     backup = state/name
     require(not backup.is_symlink() and (backup/"commit").is_file(), "No backup")
     manifest = backup/"manifest.json"
+    hashes = backup/"deployed.json"
+    for metadata in (manifest, hashes):
+        require(not metadata.is_symlink() and (not metadata.exists() or metadata.is_file()),
+                f"Invalid backup metadata {metadata}")
+    require(manifest.is_file() or not hashes.exists(), "Missing backup manifest")
     deployed = None
     if manifest.is_file():
         managed = json.loads(manifest.read_text())
         require(isinstance(managed, dict) and managed, "Invalid manifest")
-        hashes = backup/"deployed.json"
         if hashes.is_file():
             deployed = json.loads(hashes.read_text())
             require(isinstance(deployed, dict) and deployed.keys() == managed.keys(), "Invalid deployed file list")
@@ -263,9 +270,9 @@ def rollback():
         require(type(exists) is bool and not saved.is_symlink()
                 and not saved.parent.is_symlink() and saved.is_file() == exists,
                 f"Invalid backup entry {f}")
-        if deployed is not None and dest.exists():
+        if dest.exists():
             content = dest.read_bytes()
-            require(hashlib.sha256(content).hexdigest() == deployed[f]
+            require((deployed is not None and hashlib.sha256(content).hexdigest() == deployed[f])
                     or (exists and content == saved.read_bytes()),
                     f"Preserve later edit at {dest}. Move it aside before retrying rollback.")
     for f, exists in managed.items():

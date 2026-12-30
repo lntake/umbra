@@ -70,6 +70,11 @@ getattr(d,sys.argv[1])()
     backup = backups/(backups/"latest").read_text()
     (backup/"manifest.json").unlink()
     launcher.write_text("replacement")
+    assert "Missing backup manifest" in desktop("rollback",fail=True)
+    (backup/"deployed.json").unlink()
+    assert "Preserve later edit" in desktop("rollback",fail=True)
+    assert launcher.read_text()=="replacement"
+    launcher.rename(home/"saved")
     desktop("rollback")
     assert launcher.read_text()=="original" and later.read_text()=="keep"
     print("Portable deployment and recovery tests passed")

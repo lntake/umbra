@@ -30,6 +30,15 @@ Orbit v0.2.0's standalone settings frontend manages the shared service. Super+Ct
 
 Review sources: https://docs.noctalia.dev/noctalia/v5.8.0/dock/ and https://docs.noctalia.dev/noctalia/v5.8.0/theming/templates/ plus https://noctalia.dev/plugins/community/localsend-plus and https://noctalia.dev/plugins/community/umbriel-settings and https://github.com/CleanShirtUK/orbit-wallpaper-engine . Offline tests use mocked IPC and native validation. Hardware checks remain necessary.
 
+## Shared greeter
+
+Private shell settings still target the same Noctalia Greeter. On a machine
+where the sessions have different wallpapers, one session can replace the
+other session’s greeter appearance. To keep one theme, turn off Auto-Sync
+Greeter in the other session only. Sign in to the preferred session, confirm
+auto-sync is enabled and run `noctalia msg greeter-sync`. Check the result at
+logout. Re-enable auto-sync in both sessions to let either one update it.
+
 ## Native desktop update
 
 Only for a logged-out numbered Phase 1 profile that still has the old Orbit menu shortcut, run `python -IB session_update.py umbra-3` from the original desktop. Substitute the actual ID. This is a one-time migration. Current installations already contain these changes. Use --verify after selecting that entry again. The updater does not change registration. It saves the previous files in a private sibling directory and rolls back if validation fails. Keep the backup until live verification. To undo while logged out, restore the backed-up bindings.toml to config/umbriel, session_orbit.py to orbit, sync.py (when present) to browser-accent and manifest.json to the profile root. Move the new orbit/native, config/noctalia/zzzz-umbra-tray.toml and, if installed by this update, settings-data and data/noctalia/plugins/umbriel-settings outside the profile. Preserve any newly downloaded shaders.

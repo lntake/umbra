@@ -80,7 +80,8 @@ class Portable(unittest.TestCase):
 
     def test_invalid_profiles(self):
         p = self.home/"profile"
-        for value in (None, "[bad", "[general]", '[general]\nxwayland_primary_output="DP-2"\n[output.DP-1]'):
+        for value in (None, "[bad", "[general]", '[output.DP-1]\n[general]\nautostart=["extra"]',
+                       '[general]\nxwayland_primary_output="DP-2"\n[output.DP-1]'):
             if value is not None:
                 p.write_text(value)
             self.cli("deploy", "--monitors", "profile", fail=True)
