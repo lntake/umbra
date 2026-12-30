@@ -14,6 +14,32 @@ class Greeter(unittest.TestCase):
         self.g.update(session=lambda:True, portable_outputs=lambda:['Virtual-1'],
             native_surface=lambda:True,owned_surface=lambda:'Virtual-1',global_wallpaper=lambda:True,
             mapped=lambda *a:True,wallpaper=lambda:'snapshot',time=Mock(),run=Mock(return_value='snapshot'))
+    def test_first_login_build_once(self):
+        self.ticket.write_text('once:send\n')
+        with patch.object(self.g['sp'], 'run') as launch:
+            self.request()
+            self.request()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-2:], ['first_login.py','--build'])
+        self.assertFalse(self.ticket.exists())
+
+    def test_no_build_outside_desktop(self):
+        self.ticket.write_text('once:send\n')
+        self.g['session'] = lambda:False
+        with patch.object(self.g['sp'], 'run') as launch:
+            self.request()
+            launch.assert_not_called()
+        self.assertEqual(self.ticket.read_text(), 'once:send\n')
+
+    def test_build_failure_preserves_static_sync(self):
+        self.ticket.write_text('once:send\n')
+        self.g['time'].monotonic.return_value=0
+        self.g['run'].return_value='color:#241738'
+        with patch.object(self.g['sp'], 'run', side_effect=OSError):
+            self.request(static=True)
+        self.g['run'].assert_called_with('noctalia','msg','greeter-sync')
+        self.assertFalse(self.ticket.exists())
+
     def test_once(self):
         self.request()
         self.request()

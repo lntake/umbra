@@ -2,18 +2,20 @@
 
 Run `bash install.sh` as the desktop user on a disposable, freshly installed Arch VM with sudo, Git and working networking. Take a snapshot first. This runs a full pacman upgrade with default package answers. Authentication is still required. Use the manual route in [Arch desktop](arch-desktop.md) for existing desktops or for stock-session testing.
 
-Choose Standard (Kitty) or Personal (Alacritty). From SSH, leave tty1 at its login prompt. The installer starts Noctalia Greeter on the VM display and enables it for boot. Use the Proxmox console to sign in to Umbriel. A password is required. No desktop appears inside SSH. From tty2 you can also choose direct launch. On tty1 direct launch is the default to avoid stopping your own session. Direct launch retains console login. Run `start-umbriel` after future logins. Community plugins remain separate.
+Install from a local console, including tty1. Save your work before confirming. Umbra verifies graphical boot, finishes installation and starts the packaged greetd service as the final command. This can disconnect tty1. There is no automatic login or reboot. When installing from another terminal, Umbra defers activation until boot if tty1 is occupied or cannot be checked. Starting a greeter on tty1 does not close sessions on other terminals. Sign out of those separately.
+
+Test in a disposable VM first. From tty1, confirm the greeter appears without rebooting. Sign in to Umbriel with a password, log out, and verify the greeter returns with no accessible authenticated console on tty1. Test again after a normal reboot. Confirm `systemctl is-enabled greetd.service`, `systemctl is-active greetd.service` and `systemctl get-default` report enabled, active and graphical.target respectively. Repeat from tty2 with tty1 unoccupied.
 
 Umbriel 1.1.0 provides start-umbriel and its session entry. Noctalia 5.8 starts from the portable configuration. Noctalia Greeter 1.7.3 supplies noctalia-greeter-session for greetd 0.10.3. The deployment CLI handles configuration only. This wrapper connects package installation, validation and native startup without a new session service. Existing display managers and configured greetd systems are outside its scope.
 
-Check for a visible greeter, successful password login, the shell, Super+Enter, Super+Shift+K and a second login after reboot. Process checks alone cannot confirm rendering. If startup fails use SSH to inspect `sudo journalctl -b -u greetd.service --no-pager`. The installer attempts to disable its new greetd service and restore the saved config and console when startup checks fail. It leaves packages and deployed desktop files installed.
+Check for a visible greeter, successful password login, the shell, Super+Enter, Super+Shift+K and a second login after reboot. Process checks alone cannot confirm rendering. If startup fails use Ctrl+Alt+F2 to inspect `sudo journalctl -b -u greetd.service --no-pager`. Once service activation begins, the installer cannot verify the greeter or automatically undo a failed start. It leaves packages and deployed desktop files installed.
 
 Umbra compares the current greetd file with the saved original before replacing
-it. If startup fails, it restores the original only when the file still matches
+it. If pre-handoff setup fails, it restores the original only when the file still matches
 `config.enabled` in the printed backup. If the file changed or became a link,
 inspect it and preserve any changes before attempting manual recovery.
 
-For manual recovery from SSH after this fresh greeter installation, use the actual printed backup directory in place of BACKUP. Disable only a service enabled by this trial.
+For manual recovery from tty2 after this fresh greeter installation, use the actual printed backup directory in place of BACKUP. Disable only a service enabled by this trial.
 
     sudo systemctl disable --now greetd.service
     sudo cp -a BACKUP/config.toml /etc/greetd/config.toml
@@ -68,8 +70,8 @@ build took about three minutes and peaked at 1.7 GiB. Actual times vary.
 Noctalia notifications are best effort. Follow the setup journal with
 `journalctl --user -b -fu umbra-localsend-setup.service`. Ctrl+C stops
 following the journal and leaves setup running. A completed transient unit
-can disappear from systemctl. The setup job starts after the two greeter
-startup checks, or immediately before direct launch. It waits up to 15 minutes
+can disappear from systemctl. On first desktop login the existing greeter
+request schedules the selected LocalSend build. It waits up to 15 minutes
 for the plugin settings. If scheduling fails or that wait expires, sign in,
 check the journal and confirm setup is inactive and no controller is installed.
 Then run `python -IB first_login.py --build` from the checkout as the desktop
@@ -117,7 +119,7 @@ the installer finds no existing provider, keyring storage or PAM setup.
 The recommended choice adds two optional rules to /etc/pam.d/greetd.
 Password login unlocks the user's matching Login keyring. Applications
 in the session can request its secrets. Choose Skip to manage this yourself.
-Direct launch and alongside installs leave credentials alone. Existing
+Alongside installs leave credentials alone. Existing
 wallets are never migrated. This does not synchronize password changes.
 
 The review lists the choice before package installation. The installer
@@ -147,6 +149,8 @@ If Alacritty opened before that file existed, open a new window to check the col
 The seeded file participates in normal desktop rollback.
 
 ## Terminal startup
+
+Fish profiles check the active fish_greeting function for a direct Fastfetch or Neofetch command. Check one banner in a new terminal with and without CachyOS Fish defaults. Arbitrary scripts and wrappers are outside this check.
 
 All fresh desktop choices include Fastfetch on normal terminal startup,
 including Minimal. Existing terminal files are preserved. With Personal

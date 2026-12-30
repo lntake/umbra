@@ -9,7 +9,7 @@ init = source[source.index("target_changed=0"):source.index("[[ $EUID != 0")]
 init = init.replace("config=/etc/greetd/config.toml", "config=$PWD/live")
 init = init.replace("source ./greeter-auth.sh", "undo_appearance_sync() { :; }")
 init = init.replace("source ./keyring.sh", "undo_keyring() { :; }")
-setup = source[source.index("start_localsend() {"):source.index("if [[ $mode == direct ]]; then\n    start_localsend")]
+setup = source[source.index("console_available() {"):source.index("[[ ! -e $request && ! -L $request ]] || die")]
 startup = source[source.index("stage='greetd configuration'"):]
 fixture = r"""
 backup=$PWD/backup
@@ -18,32 +18,44 @@ candidate=$PWD/candidate
 echo original >live
 cp live backup/config.toml
 echo enabled >candidate
-target=multi-user.target
-widgets=send
+console=/dev/tty2
+loginctl() {
+    [[ $scenario != unknown ]] || return 1
+    if [[ $scenario == occupied ]]; then echo tty1; fi
+    return 0
+}
 case $scenario in
-    conflict) echo external >live ;;
-    skip) widgets=none ;;
+    local|unverified|bad_target|hangup) console=/dev/tty1 ;;
+    remote) console=/dev/pts/4 ;;
 esac
+target=multi-user.target
+if [[ $scenario == conflict ]]; then echo external >live; fi
 sudo() {
     case $1 in
         install) cp "$8" "$9" ;;
         test|cmp|cp|mv) "$@" ;;
         systemctl)
             echo "$*" >>events
+            if [[ $2 == start ]]; then
+                [[ ! $(trap -p EXIT HUP TERM INT) ]] || exit 89
+                if [[ $scenario == hangup ]]; then kill -HUP "$BASHPID"; fi
+                if [[ $scenario == failed ]]; then return 1; fi
+            fi
             if [[ $2 == enable ]]; then
                 case $scenario in
                     edited) echo external >live ;;
                     linked) rm live; ln -s backup/config.enabled live ;;
                 esac
             fi ;;
-        journalctl) : ;;
         *) exit 90 ;;
     esac
 }
-systemctl() { [[ $scenario == ok || $scenario == skip || $scenario == busy ]]; }
-systemd-run() { echo schedule >>events; [[ $scenario != busy ]]; }
-pgrep() { echo probe >>events; }
-sleep() { :; }
+systemctl() { if [[ $1 == get-default ]]; then
+    if [[ $scenario == bad_target ]]; then echo multi-user.target; else echo graphical.target; fi
+    return 0
+fi
+[[ $1 == is-enabled && $scenario != unverified ]]
+}
 """
 
 class Recovery(unittest.TestCase):
@@ -66,10 +78,14 @@ class Recovery(unittest.TestCase):
 
     def test_startup_failure(self):
         value, events, _ = self.simulate("failed")
-        self.assertEqual(value, "original")
-        for action in ("disable --now", "set-default multi-user.target", "start getty"):
-            self.assertIn(action, events)
-        self.assertNotIn("schedule", events)
+        self.assertEqual(value, "enabled")
+        self.assertTrue(events.endswith("systemctl start greetd.service\n"))
+        self.assertNotIn("disable",events)
+
+    def test_disconnect_does_not_undo_boot(self):
+        value, events, _ = self.simulate("hangup", -1)
+        self.assertEqual(value, "enabled")
+        self.assertNotIn("disable", events)
 
     def test_changes_during_startup(self):
         for scenario, expected in (("edited","external"), ("linked","enabled")):
@@ -78,10 +94,32 @@ class Recovery(unittest.TestCase):
             self.assertIn("Preserving unexpected", error)
             self.assertNotIn("schedule", events)
 
-    def test_schedule_only_after_probes(self):
-        for scenario in ("ok", "skip", "busy"):
-            value, events, error = self.simulate(scenario, 0)
-            self.assertEqual(value, "enabled")
-            self.assertNotIn("disable", events)
-            self.assertEqual(events.splitlines()[2:], ["probe"]*2 + (["schedule"] if scenario != "skip" else []))
-            self.assertEqual("not scheduled" in error, scenario == "busy")
+    def test_deferred(self):
+        for scenario in ('occupied', 'unknown'):
+            value, events, _ = self.simulate(scenario, 0)
+            self.assertEqual(value, 'enabled')
+            self.assertEqual(events.splitlines(), ['systemctl set-default graphical.target', 'systemctl enable greetd.service'])
+
+    def test_start_is_last(self):
+        for scenario in ('local', 'local2', 'remote'):
+            value, events, _ = self.simulate(scenario, 0)
+            self.assertEqual(value, 'enabled')
+            self.assertEqual(events.splitlines(), ['systemctl set-default graphical.target',
+                'systemctl enable greetd.service', 'systemctl start greetd.service'])
+
+    def test_no_parallel_login_path(self):
+        for token in ('start-umbriel\n', 'initial_session', 'systemctl reboot', 'mode=direct', 'enable --now greetd'):
+            self.assertNotIn(token, source)
+        self.assertTrue(source.rstrip().endswith('sudo systemctl start greetd.service'))
+
+    def test_bad_target_no_handoff(self):
+        value, events, _ = self.simulate('bad_target')
+        self.assertEqual(value, 'original')
+        self.assertNotIn('start greetd', events)
+
+    def test_failed_enablement_preserves_console(self):
+        value, events, _ = self.simulate('unverified')
+        self.assertEqual(value, 'original')
+        self.assertIn('disable greetd.service', events)
+        self.assertNotIn('--now', events)
+        self.assertNotIn('getty', events)

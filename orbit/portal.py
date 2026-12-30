@@ -667,6 +667,16 @@ def request_greeter(static=False):
     if ticket.is_symlink() or not ticket.is_file():
         return
     mode = ticket.read_text().strip()
+    if mode in ('auto:send', 'once:send') and session():
+        # Schedule in the desktop session so closing the installer cannot interrupt the job.
+        mode = mode.split(':')[0]
+        ticket.write_text(mode + '\n')
+        try:
+            sp.run(['systemd-run', '--user', '--collect', '--property=Type=exec',
+                    '--unit=umbra-localsend-setup', '--working-directory='+str(repo),
+                    '/usr/bin/python', '-uIB', 'first_login.py', '--build'], check=True)
+        except (OSError, sp.CalledProcessError):
+            print('LocalSend scheduling failed. See docs/fresh-install.md for recovery.', flush=True)
     if mode not in ('auto', 'once'):
         return
     if static:

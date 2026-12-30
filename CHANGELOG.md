@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Enable Noctalia Greeter on every fresh install. Start the packaged greetd service last, including from tty1. Schedule optional LocalSend setup at first desktop login.
+- Reuse Fastfetch or Neofetch from a Fish greeting in Umbra terminal profiles.
+
 ## v0.3.0
 
 Umbra v0.3.0 brings a guided installer to Arch Linux and a separate Wayland session for compatible existing desktops. Both use Umbriel, Noctalia and Luciole.

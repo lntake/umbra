@@ -35,5 +35,5 @@ set -gx BAT_THEME ansi
 set -gx MANPAGER "sh -c 'col -bx | bat -l man -p --paging=always'"
 set -gx STARSHIP_CONFIG "$HOME/.config/alacritty/starship.toml"
 starship init fish | source
-fastfetch
+functions fish_greeting | string match -rq "^[[:space:]]*(command +)?(fastfetch|neofetch)"; or fastfetch
 ''']

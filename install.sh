@@ -39,7 +39,7 @@ target_changed=0
 backup=
 candidate=
 armed=0
-starting=0
+enabling=0
 config=/etc/greetd/config.toml
 config_matches() {
     sudo test -f "$config" && sudo test ! -L "$config" && sudo cmp -s -- "$1" "$config"
@@ -57,14 +57,14 @@ finish() {
     printf 'Stopped during %s. No reboot requested.\n' "$stage" >&2
     if [[ -n $request_id && -f $request && ! -L $request ]] &&
        [[ $(stat -c '%d:%i:%z' -- "$request") == "$request_id" ]] &&
-       cmp -s -- "$request" - <<< "$greeter_theme"; then
+       cmp -s -- "$request" - <<< "$request_value"; then
         rm -- "$request" || echo "Check pending request at $request" >&2
     fi
     undo_appearance_sync
     undo_keyring || echo "Check greetd PAM manually against $backup/pam.original" >&2
     if (( armed )); then
         printf 'Undoing graphical login. Original config in %s\n' "$backup" >&2
-        if (( starting )); then sudo systemctl disable --now greetd.service; fi
+        if (( enabling )); then sudo systemctl disable greetd.service; fi
         if config_matches "$backup/config.enabled"; then
             sudo cp -a -- "$backup/config.toml" "$backup/config.restore" &&
                 sudo mv -T -- "$backup/config.restore" "$config" ||
@@ -73,7 +73,6 @@ finish() {
             echo "Preserving unexpected $config. Compare with $backup/config.toml" >&2
         fi
         if (( target_changed )); then sudo systemctl set-default multi-user.target; fi
-        if (( starting )); then sudo systemctl start getty@tty1.service; fi
     fi
 }
 trap finish EXIT
@@ -81,7 +80,7 @@ trap 'exit 130' INT TERM HUP
 [[ $EUID != 0 && -f /etc/arch-release && -f desktop.py ]] ||
     die 'Run from a fresh Arch checkout as your regular user.'
 [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || die 'Leave the desktop before installing.'
-[[ -t 0 ]] || die 'Run interactively from SSH or a text console.'
+[[ -t 0 ]] || die 'Run interactively from a text console or SSH.'
 for cmd in sudo pacman systemctl loginctl git; do command -v "$cmd" >/dev/null || die "Missing $cmd"; done
 changes=$(git status --porcelain)
 [[ -z $changes ]] || die 'Use a clean checkout before installation.'
@@ -118,18 +117,14 @@ choose() {
 }
 review_install() {
     local terminal=Kitty keyboard_name=US wallpaper=Static hook='Not offered' recognition='Not offered'
-    local startup='Direct launch, text login at boot' sync='Not offered' key
+    local startup='Noctalia Greeter now and at boot' sync='Once, authenticated' key
     local -a enabled=() skipped=()
     local -A labels=([settings]='Umbriel Settings' [keys]='Umbriel Keybinds' [cat]=Cat
                      [todo]='To Do' [notes]='Sticky Notes' [send]='LocalSend Plus')
     if [[ $preset == personal ]]; then terminal=Alacritty; recognition=$ocr; fi
     if [[ $layout == se ]]; then keyboard_name=Swedish; fi
     if [[ $orbit == yes ]]; then wallpaper='Orbit, 30 FPS'; hook=$power; fi
-    if [[ $mode == greeter ]]; then
-        startup='Noctalia Greeter now and at boot'
-        sync='Once, authenticated'
-        if [[ $greeter_theme == auto ]]; then sync='Automatic, persistent appearance permission'; fi
-    fi
+    if [[ $greeter_theme == auto ]]; then sync='Automatic, persistent appearance permission'; fi
     printf '\n===== Review installation =====\n'
     echo 'Fastfetch on terminal open (existing terminal configurations preserved)'
     if [[ $preset == personal && $profile != minimal ]]; then
@@ -153,13 +148,15 @@ review_install() {
         printf 'Skipped plugins\n'
         printf '  %s\n' "${skipped[@]:-None}"
     fi
+    echo 'Starting greetd at completion can end your tty1 session. Save work before continuing.'
+    echo 'If tty1 is in use by another session, graphical login starts at the next boot.'
     echo 'Continuing runs a full system upgrade and installs the selected packages.'
     local reply
     read -r -p 'Proceed with these settings? [y/N] ' reply || return 1
     [[ ${reply,,} == y || ${reply,,} == yes ]]
 }
 
-echo 'Umbra • Fresh Arch VM • Full system upgrade using pacman defaults'
+echo 'Umbra • Fresh Arch • Full system upgrade using pacman defaults'
 profile=$(choose 'Desktop' 2 'Minimal — base shell' 'Recommended — themed desktop and Orbit' 'Personal — themed desktop, Personal shortcuts and Alacritty preselected')
 profiles=(unused minimal recommended personal)
 profile=${profiles[profile]}
@@ -194,38 +191,20 @@ if [[ $preset == personal ]]; then
     if [[ $use_ocr == 1 ]]; then ocr=yes; fi
 fi
 choices="$profile:$layout:$browser:$orbit:$ocr"
-mode=greeter
-if [[ $console =~ ^/dev/tty[0-9]+$ && -z ${SSH_CONNECTION:-} ]]; then
-    default=1
-    if [[ $console == /dev/tty1 ]]; then default=2; fi
-    startup=$(choose 'Startup' "$default" 'Noctalia Greeter now and at boot (run from tty2 or SSH)' 'Start the desktop now, keep text login at boot')
-    if [[ $startup == 2 ]]; then mode=direct; fi
-else
-    echo 'SSH detected. Checking whether the VM console is available for graphical login.'
-fi
-free_console() {
-    local sessions id seat busy action
-    while true; do
-        busy=no
-        sessions=$(loginctl list-sessions --no-legend --no-pager)
-        while read -r id _; do
-            [[ -n $id ]] || continue
-            seat=$(loginctl show-session "$id" -p TTY --value)
-            if [[ $seat == tty1 || $seat == /dev/tty1 ]]; then busy=yes; fi
-        done <<< "$sessions"
-        [[ $busy == yes ]] || return 0
-        echo 'A user is logged in on tty1. Save work and log out there. Leave the login prompt open.'
-        read -rp 'Press Enter here to check again or q to cancel: ' action
-        [[ $action != [qQ] ]] || die 'Cancelled by user.'
-    done
+console_available() {
+    local sessions id seat
+    [[ $console != /dev/tty1 ]] || return 0
+    sessions=$(loginctl list-sessions --no-legend --no-pager) || return 1
+    while read -r id _; do
+        [[ -n $id ]] || continue
+        seat=$(loginctl show-session "$id" -p TTY --value) || return 1
+        [[ $seat != tty1 && $seat != /dev/tty1 ]] || return 1
+    done <<< "$sessions"
 }
-greeter_theme=no
-if [[ $mode == greeter ]]; then
-    [[ ! -e $request && ! -L $request ]] || die "Existing greeter setup preserved at $request"
-    if [[ $orbit == no ]]; then
-        path="$HOME/.local/libexec/umbra/greeter.py"
-        [[ ! -e $path && ! -L $path ]] || die "Existing greeter helper preserved at $path"
-    fi
+[[ ! -e $request && ! -L $request ]] || die "Existing greeter setup preserved at $request"
+if [[ $orbit == no ]]; then
+    path="$HOME/.local/libexec/umbra/greeter.py"
+    [[ ! -e $path && ! -L $path ]] || die "Existing greeter helper preserved at $path"
 fi
 mapfile -t packages < docs/arch-packages.txt
 packages+=(fastfetch)
@@ -235,22 +214,18 @@ if [[ $preset == personal ]]; then
         packages+=(fish starship eza bat less ttf-jetbrains-mono-nerd)
     fi
 fi
-if [[ $mode == greeter ]]; then
-    [[ $console != /dev/tty1 ]] || die 'Use SSH or tty2 for the greeter, or choose 2 here.'
-    free_console
-    target=$(systemctl get-default)
-    [[ $target == graphical.target || $target == multi-user.target ]] ||
-        die 'Custom boot target preserved. See docs/fresh-install.md.'
-    packages+=(greetd noctalia-greeter procps-ng)
-    echo 'Umbra applies the greeter theme after your first desktop sign-in.'
-    echo 'The wallpaper, palette and display layout will be visible on the system login screen.'
-    echo "Option 1 persistently authorizes $greeter_user to sync appearance without further prompts from an active local session. Login still requires authentication. The wallpaper is visible before sign-in."
-    echo 'Login still requires authentication. Option 2 requests one authenticated sync and grants no new permission.'
-    selection=$(choose 'Greeter appearance' 1 'Match desktop automatically (recommended)' 'Apply Umbra theme once')
-    greeter_theme=auto
-    if [[ $selection == 2 ]]; then greeter_theme=once; fi
-    choose_keyring
-fi
+target=$(systemctl get-default)
+[[ $target == graphical.target || $target == multi-user.target ]] ||
+    die 'Custom boot target preserved. See docs/fresh-install.md.'
+packages+=(greetd noctalia-greeter)
+echo 'Umbra applies the greeter theme after your first desktop sign-in.'
+echo 'The wallpaper, palette and display layout will be visible on the system login screen.'
+echo "Option 1 persistently authorizes $greeter_user to sync appearance without further prompts from an active local session. Login still requires authentication. The wallpaper is visible before sign-in."
+echo 'Login still requires authentication. Option 2 requests one authenticated sync and grants no new permission.'
+selection=$(choose 'Greeter appearance' 1 'Match desktop automatically (recommended)' 'Apply Umbra theme once')
+greeter_theme=auto
+if [[ $selection == 2 ]]; then greeter_theme=once; fi
+choose_keyring
 widgets=none
 if [[ $profile != minimal ]]; then
     source ./community.sh
@@ -296,13 +271,11 @@ fi
 for cmd in python umbriel start-umbriel noctalia luciole kitty wpctl xdg-settings; do
     command -v "$cmd" >/dev/null || die "Missing $cmd after installation."
 done
-if [[ $mode == greeter ]]; then
-    check_login
-    [[ -x /usr/bin/noctalia-greeter-session ]] || die 'Missing Noctalia greeter launcher.'
-    id greeter >/dev/null
-    grep -Eiq '^Exec=.*umbriel' /usr/share/wayland-sessions/*.desktop ||
-        die 'Missing Umbriel login entry.'
-fi
+check_login
+[[ -x /usr/bin/noctalia-greeter-session ]] || die 'Missing Noctalia greeter launcher.'
+id greeter >/dev/null
+grep -Eiq '^Exec=.*umbriel' /usr/share/wayland-sessions/*.desktop ||
+    die 'Missing Umbriel login entry.'
 stage='desktop deployment'
 python -IB desktop.py validate --preset "$preset" --guided "$choices"
 if [[ $orbit == yes ]]; then
@@ -361,23 +334,7 @@ if [[ $widgets != none ]]; then
     echo 'First login needs internet access to download community plugins.'
     echo 'Some widgets may appear together after a delay. You can use the desktop meanwhile.'
 fi
-start_localsend() {
-    [[ ,$widgets, == *,send,* ]] || return 0
-    if systemd-run --user --collect --property=Type=exec --unit=umbra-localsend-setup --working-directory="$PWD" /usr/bin/python -uIB first_login.py --build; then
-        echo 'LocalSend builds once in the background. Stay signed in until it finishes.'
-        echo 'Follow progress in a terminal with journalctl --user -b -fu umbra-localsend-setup.service'
-    else
-        echo 'LocalSend setup was not scheduled. Check the user journal and see docs/fresh-install.md for recovery.' >&2
-    fi
-}
-if [[ $mode == direct ]]; then
-    start_localsend
-    stage='local startup'
-    echo 'Opening Umbriel. Super+Shift+K shows shortcuts. Run start-umbriel after future text logins.'
-    exec start-umbriel
-fi
 stage='greeter configuration'
-free_console
 check_login
 sudo -v
 backup=$(sudo mktemp -d /etc/greetd/umbra-backup.XXXXXXXX)
@@ -404,18 +361,18 @@ user = "greeter"
 tomllib.loads(text)
 Path(sys.argv[1]).write_text(text)
 PY
-if [[ $mode == greeter ]]; then
-    if sudo test -d /var/lib/noctalia-greeter; then
-        sudo cp -a /var/lib/noctalia-greeter "$backup/"
-    fi
-    mkdir -p "$HOME/.local/state/umbra-orbit"
-    if [[ $orbit == no ]]; then
-        mkdir -p "$HOME/.local/libexec/umbra"
-        ln -sT "$PWD/orbit/portal.py" "$HOME/.local/libexec/umbra/greeter.py"
-    fi
-    ( set -C; echo "$greeter_theme" > "$request" )
-    request_id=$(stat -c '%d:%i:%z' -- "$request")
+if sudo test -d /var/lib/noctalia-greeter; then
+    sudo cp -a /var/lib/noctalia-greeter "$backup/"
 fi
+mkdir -p "$HOME/.local/state/umbra-orbit"
+if [[ $orbit == no ]]; then
+    mkdir -p "$HOME/.local/libexec/umbra"
+    ln -sT "$PWD/orbit/portal.py" "$HOME/.local/libexec/umbra/greeter.py"
+fi
+request_value=$greeter_theme
+if [[ ,$widgets, == *,send,* ]]; then request_value+=:send; fi
+( set -C; echo "$request_value" > "$request" )
+request_id=$(stat -c '%d:%i:%z' -- "$request")
 if [[ $greeter_theme == auto ]]; then
     stage='constrained greeter appearance authorization'
     enable_appearance_sync || die 'Cannot verify or enable the packaged sync permission.'
@@ -437,20 +394,19 @@ if [[ $target == multi-user.target ]]; then
     sudo systemctl set-default graphical.target
     target_changed=1
 fi
-starting=1
-sudo systemctl enable --now greetd.service
-for i in {1..15}; do
-    if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
-        sleep 3
-        if systemctl is-active --quiet greetd.service && pgrep -u greeter -f 'noctalia-greeter' >/dev/null; then
-            armed=0
-            start_localsend
-            echo 'Greeter process running. Open the machine console and sign in to Umbriel.'
-            echo 'Super+Enter opens a terminal. Super+Shift+K shows shortcuts.'
-            exit 0
-        fi
-    fi
-    sleep 1
-done
-sudo journalctl -b -u greetd.service -n 25 --no-pager || true
-die 'Could not confirm Noctalia Greeter startup.'
+enabling=1
+sudo systemctl enable greetd.service
+systemctl is-enabled --quiet greetd.service || die 'Could not verify greeter enablement.'
+[[ $(systemctl get-default) == graphical.target ]] || die 'Could not verify graphical boot.'
+config_matches "$backup/config.enabled" || die "Configuration changed. Review $config and $backup"
+
+# Starting greetd can disconnect this terminal. Finish all writes and
+# disarm rollback before handing VT1 to the packaged service.
+armed=0
+trap - EXIT INT TERM HUP
+if ! console_available; then
+    echo 'Installation complete. Cannot confirm tty1 is available. Preserving the session and enabling graphical login for next boot.'
+    exit 0
+fi
+echo 'Installation complete. Starting Noctalia Greeter. Sign in to Umbriel.'
+sudo systemctl start greetd.service

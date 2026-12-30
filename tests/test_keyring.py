@@ -87,7 +87,7 @@ stat() { echo 0:1; }
     def test_scope(self):
         script=(root/'install.sh').read_text()
         self.assertLess(script.index('[[ $route == fresh ]]'),script.index('source ./keyring.sh'))
-        self.assertIn('    choose_keyring\nfi\nwidgets=none',script)
+        self.assertIn('choose_keyring\nwidgets=none',script)
         self.assertLess(script.index('if ! review_install'),script.index('enable_keyring ||'))
-        self.assertLess(script.index('enable_keyring ||'),script.index('sudo systemctl enable --now greetd'))
+        self.assertLess(script.index('enable_keyring ||'),script.index('sudo systemctl enable greetd'))
         self.assertIn('undo_keyring ||',script)

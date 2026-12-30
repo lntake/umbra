@@ -295,7 +295,7 @@ and tests/portable.py cover missing metadata and later edits.
 
 [systemd-run](https://man.archlinux.org/man/systemd-run.1.en) starts detached
 services independently of the calling installer. Submit the selected LocalSend
-job only after greeter startup checks or just before direct launch. Use Type=exec
+job on first desktop login. Use Type=exec
 to detect a failed executable launch. See tests/test_greeter_recovery.py for
 simulated failure cases. Repeat a fresh greeter install on a disposable VM
 after changing this sequence. See the [fresh guide](fresh-install.md) and
@@ -334,3 +334,18 @@ palette. Use native [Kitty shell](https://sw.kovidgoyal.net/kitty/conf/) and
 Alacritty terminal.shell settings for Fastfetch, and Fish --init-command
 for the Personal prompt. No login shell changes or duplicate Fish greeting
 files. Verify new windows and rollback as described in the fresh guide.
+
+## Fresh console login and Fish greeting
+
+The release baseline uses Umbriel 1.1.0 for the session and Noctalia Greeter
+1.7.3 for login. Neither owns console arbitration. The greetd 0.10.3 setup
+uses VT1. The [service](https://github.com/arush-sal/greetd/blob/master/greetd.service)
+conflicts with getty on that VT. Follow the [Noctalia installation guide](https://docs.noctalia.dev/greeter/installation/)
+using the packaged session wrapper. Split enable and start so boot checks
+and rollback finish before systemd takes over tty1. Leave an unrelated
+occupied console alone. The existing first-login request schedules optional
+LocalSend. No new persistent services or SSH dependency. Test tty1, free tty2
+and recovery as documented in fresh-install.md. Recheck installed units.
+[CachyOS Fish](https://github.com/CachyOS/cachyos-fish-config/blob/main/cachyos-config.fish)
+defines a Fastfetch greeting. Preserve it and skip the additional terminal
+command. Restore the previous terminal profiles to undo the check.

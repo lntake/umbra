@@ -28,7 +28,7 @@ Setting up a second desktop usually means choosing between copying a pile of mac
 
 ## Scope
 
-Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer performs a full system upgrade and offers a greeter. On eligible fresh greetd setups, optional GNOME Keyring integration changes greetd PAM to unlock the Login keyring at password sign-in. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
+Umbra targets Arch Linux and Arch-based distributions. The fresh Arch installer performs a full system upgrade and enables Noctalia Greeter at boot, then starts greetd as its last step. Save your work on tty1 before confirming. If another session occupies tty1 or its status is unknown, the greeter starts at the next boot. On eligible fresh greetd setups, optional GNOME Keyring integration changes greetd PAM to unlock the Login keyring at password sign-in. On existing desktops, the alongside route preserves installed packages and the login manager. It requires the supported Umbriel launcher and Noctalia. Both routes leave the bootloader alone.
 
 The portable setup works from this public repository. Choose optional [community widgets](docs/community.md) for shortcuts, desktop settings, tasks, notes, CPU activity and LocalSend. We strongly recommend Umbriel Settings for monitor setup and Umbriel Keybinds for searching your shortcuts. Umbra enables scanning of included shortcut files. Orbit display recovery has been tested on a three-monitor CachyOS workstation.
 

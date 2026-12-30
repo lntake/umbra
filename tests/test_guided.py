@@ -79,7 +79,7 @@ class Guided(unittest.TestCase):
         self.assertEqual(a['window']['opacity'],0.8)
         self.assertEqual(a['font']['size'],9)
         self.assertEqual(a['terminal']['shell']['program'],'/usr/bin/fish')
-        self.assertEqual(a['terminal']['shell']['args'][1].count('fastfetch'),1)
+        self.assertEqual(a['terminal']['shell']['args'][1].count('or fastfetch'),1)
         self.assertIn('git_branch',(c/'alacritty/starship.toml').read_text())
         sp.run(['python','-IB','desktop.py','rollback'],cwd=root,check=True,
                env=dict(os.environ,HOME=str(c.parent),XDG_CONFIG_HOME=str(c),XDG_STATE_HOME=str(c.parent/'state')))
@@ -124,3 +124,22 @@ class Guided(unittest.TestCase):
         self.assertIn('kitty',(c/'noctalia/96-umbra-desktop.toml').read_text())
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
 if __name__=='__main__': unittest.main()
+
+class FishGreeting(unittest.TestCase):
+    def test_terminal_commands(self):
+        import shlex
+        cmd = tomllib.loads((root/'alacritty/minimal.toml').read_text())['terminal']['shell']['args'][1]
+        kitty = shlex.split((root/'kitty/kitty.conf').read_text())
+        self.assertEqual(kitty, ['shell','/usr/bin/bash','-c',cmd])
+        init = tomllib.loads((root/'alacritty/alacritty.toml').read_text())['terminal']['shell']['args'][1]
+        guard = init.strip().splitlines()[-1]
+        self.assertIn('functions fish_greeting',guard)
+        with tempfile.TemporaryDirectory() as d:
+            for name in ('fish','bash','fastfetch'):
+                tool=Path(d)/name
+                tool.write_text('#!/bin/sh\necho "${0##*/}:$*"\n')
+                tool.chmod(0o700)
+            for shell, expected in [('fish','fish:-C '+guard),('bash','fastfetch:\nbash:')]:
+                result=sp.check_output(['/bin/bash','-c',cmd],text=True,
+                    env={'PATH':d,'SHELL':str(Path(d)/shell)})
+                self.assertEqual(result.strip(),expected)
