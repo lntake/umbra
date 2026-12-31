@@ -15,6 +15,7 @@ class VMwareInstaller(unittest.TestCase):
         # Stop before real fresh preflight and replace the alongside dispatcher.
         prefix, marker, _ = source.partition('stage=preflight')
         self.assertTrue(marker)
+        prefix = prefix.replace('/usr/bin/python', str(self.root / 'python'))
         (self.root / 'install.sh').write_text(prefix + 'echo fresh-start\n')
         (self.root / 'desktop-route.sh').write_text(
             'desktop_route() { echo "$ROUTE"; }\n'
@@ -63,3 +64,12 @@ class VMwareInstaller(unittest.TestCase):
             result = self.invoke('alongside', option, 'umbra')
             self.assertIn(option, result.stdout)
             self.assertNotIn('VMware', result.stderr)
+
+    def test_missing_python_plan(self):
+        (self.root/'python').unlink()
+        (self.root/'session-deps.sh').write_text('echo "$1 $2"\n')
+        result = self.invoke('alongside','--plan',vm='none')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('plan bootstrap', result.stdout)
+        self.assertIn('plan standard', result.stdout)
+        self.assertNotIn('install bootstrap', result.stdout)

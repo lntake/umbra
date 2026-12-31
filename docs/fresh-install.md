@@ -1,10 +1,10 @@
-# Fresh Arch login trial
+# Fresh Arch installation
 
-Run `bash install.sh` as the desktop user on a disposable, freshly installed Arch VM with sudo, Git and working networking. Take a snapshot first. This runs a full pacman upgrade with default package answers. Authentication is still required. Use the manual route in [Arch desktop](arch-desktop.md) for existing desktops or for stock-session testing.
+Run `bash install.sh` as the desktop user on a fresh Arch installation with sudo, Git and working networking. Back up important data and take a snapshot if available. This runs a full pacman upgrade with default package answers. Authentication is still required. Use the manual route in [Arch desktop](arch-desktop.md) for existing desktops or for stock-session testing.
 
 Install from a local console, including tty1. Save your work before confirming. Umbra verifies graphical boot, finishes installation and starts the packaged greetd service as the final command. This can disconnect tty1. There is no automatic login or reboot. When installing from another terminal, Umbra defers activation until boot if tty1 is occupied or cannot be checked. Starting a greeter on tty1 does not close sessions on other terminals. Sign out of those separately.
 
-Test in a disposable VM first. From tty1, confirm the greeter appears without rebooting. Sign in to Umbriel with a password, log out, and verify the greeter returns with no accessible authenticated console on tty1. Test again after a normal reboot. Confirm `systemctl is-enabled greetd.service`, `systemctl is-active greetd.service` and `systemctl get-default` report enabled, active and graphical.target respectively. Repeat from tty2 with tty1 unoccupied.
+Umbra has been tested in VMs but is not optimised for virtual hardware. From tty1, confirm the greeter appears without rebooting. Sign in to Umbriel with a password, log out, and verify the greeter returns with no accessible authenticated console on tty1. Test again after a normal reboot. Confirm `systemctl is-enabled greetd.service`, `systemctl is-active greetd.service` and `systemctl get-default` report enabled, active and graphical.target respectively. Repeat from tty2 with tty1 unoccupied.
 
 Umbriel 1.1.0 provides start-umbriel and its session entry. Noctalia 5.8 starts from the portable configuration. Noctalia Greeter 1.7.3 supplies noctalia-greeter-session for greetd 0.10.3. The deployment CLI handles configuration only. This wrapper connects package installation, validation and native startup without a new session service. Existing display managers and configured greetd systems are outside its scope.
 
@@ -63,7 +63,7 @@ After signing in, check the selected terminal, browser and keyboard layout. Chec
 
 ## First sign-in
 
-Community widgets need network access and can appear together after a delay.
+Allow 3–5 minutes after first login for selected community plugins to download and install. Keep the network connected. Some builds may take longer.
 Keep using the desktop while they download. If you chose LocalSend Plus,
 stay signed in during the first Rust build. On a four-vCPU test VM the
 build took about three minutes and peaked at 1.7 GiB. Actual times vary.

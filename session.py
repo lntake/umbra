@@ -28,7 +28,7 @@ def build(d):
     for f in (cu,cn,d/'state/noctalia'):f.mkdir(parents=True)
     if not inherit or not (U/'config.toml').is_file():
         terminal='alacritty' if preset=='personal' else 'kitty'
-        ensure(shutil.which(terminal) and shutil.which('luciole'),f'{preset} needs {terminal} and Luciole. No packages changed.')
+        ensure(shutil.which(terminal) and shutil.which('luciole'),f'{preset} needs {terminal} and Luciole. Check installed commands.')
         text=source('umbriel/portable/config.toml').decode()
         text=text.replace('autostart = ["noctalia"]','autostart = ['+enc('env NOCTALIA_CONFIG_HOME="'+str(d/'config')+'" NOCTALIA_STATE_HOME="'+str(d/'state')+'" /usr/bin/noctalia')+']')
         ensure('NOCTALIA_STATE_HOME' in text,'Check portable autostart')
@@ -232,7 +232,7 @@ def register(p,b):
         finally:sudo('/usr/bin/rm','--',t)
     ensure(own(p,b),'Installation integrity failed '+str(p))
 def check():
-    ensure(Path('/usr/share/wayland-sessions/umbriel.desktop').is_file(),'Packaged Umbriel session required. No packages changed.')
+    ensure(Path('/usr/share/wayland-sessions/umbriel.desktop').is_file(),'Packaged Umbriel session required. Check installed packages.')
     ensure(digest(Path('/usr/bin/start-umbriel').read_bytes()).startswith('0283fe389e0c7f97'),'Recheck updated start-umbriel')
     ensure(not present(drop),'Runtime selector present')
     ensure('argv[]=/usr/bin/umbriel ;' in ctl('show','umbriel.service','-p','ExecStart','--value'),'Nonstandard compositor ExecStart')
@@ -366,7 +366,10 @@ def main():
         choose_slot(title,slug)
         print('Alongside:',title,'ID',slug,flush=True)
         print('New paths:',P,L,D,sep='\n')
-        if mode=='plan':return
+        if mode=='plan':
+            print('Preview for a new Standard profile. Personal uses Alacritty instead of Kitty.')
+            sp.run(['/usr/bin/bash',R/'session-deps.sh','plan','standard'],check=True)
+            return
         ensure(not present(drop),'Install from original Umbriel or another non-Umbra session')
         if present(lock):
             guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -384,7 +387,9 @@ def main():
             greeter_sync=confirm('Auto-sync this profile to the shared Noctalia Greeter? Wallpaper visible before login. Requires existing sync authorization or authentication.')
         animated=choose_orbit()
         extras=animated and confirm('Copy additional local shaders for cycling?')
-        print('No upgrade, package installation or display manager changes.')
+        profile='import' if inherit and (U/'config.toml').is_file() else preset
+        sp.run(['/usr/bin/bash',R/'session-deps.sh','install',profile],check=True)
+        print('Checking the session. Packages are kept even if registration fails.')
         install()
         print('Select',title,'at normal login. ID:',slug)
         return

@@ -1,6 +1,16 @@
 # Additional Wayland sessions for v0.3.0 testing
 
-Run bash install.sh --plan from your normal account. On a workstation with the supported packaged Umbriel 1.1 launcher, use bash install.sh from the original desktop. The plan selects a route and an available ID. Installation checks the launcher and session dependencies separately. The fresh Arch route changes packages and services. Never use that route on an existing desktop.
+Run `bash install.sh --plan` as your normal user. On an existing desktop, check that it says `alongside`. Never use the fresh route here. The plan previews a new Standard profile without installing anything. Run `bash install.sh` from your original desktop.
+
+## Missing packages
+
+Umbra checks for the packaged Umbriel launcher and session, Noctalia and flock. New profiles also check for Luciole, xdg-open and the selected terminal (Kitty or Alacritty). Imported profiles keep their application choices. If system Python is missing, the installer offers it separately before opening the menus.
+
+Each offer defaults to **No**. Declining a required dependency stops setup before registration. With approval, Umbra previews the transaction and runs `pacman -S --needed` through sudo using your configured repositories. Review pacman’s prompts and decline any proposed removals or replacements. No repository refresh, full upgrade, login manager switch or audio setup is requested. If resolution fails or would update an installed package, update the system separately and try again. Packages stay installed even if a later check fails or you uninstall the session.
+
+The existing checks for the supported Umbriel 1.1 launcher and service still apply. The session uses Noctalia 5.8 and can copy existing local plugins. Optional OCR tools, Orbit build dependencies and third-party plugins are outside this package step.
+
+## Session setup
 
 The installer chooses Umbra, Umbra 2, etc. Keep the printed ID. Registration creates a launcher in /usr/local/bin, an entry under /usr/share/wayland-sessions and a private ~/.local/share/ID-session directory. The desktop entry is visible system-wide but only the installing account can use it. A temporary systemd user override selects one compositor profile while a login lock is held. Do not run two graphical logins under one account. Noctalia 5.8 gets private config, data and state roots. Other apps, home, IPC and plugin access still belong to the same user. This is configuration isolation, not a sandbox.
 
@@ -12,7 +22,27 @@ Orbit needs the installed wave.frag, Git, make, cc, pkg-config, python-pillow, W
 
 Login starts a transient service tied to Umbriel. The default is 30 FPS. Where available, powerprofilesctl and the native profile hook select static on power saver. Use bash install.sh --orbit ID with one action from status, on, off, toggle, fps, next, prev or random. Extra shaders are optional. Super+Alt+A toggles animation and Super+Ctrl+Alt+A cycles FPS where free.
 
-Log in normally and run bash install.sh --verify. Check motion, media, applications and shortcuts. Return to the original desktop and run bash install.sh --status ID and bash install.sh --uninstall ID. Removal requires the matching manifest and unchanged registration files. Edited profile data moves into a private umbra-saved-* directory. Use the original trial tools for older registrations.
+Log in normally and run `bash install.sh --verify`. Check motion, media, applications and shortcuts.
+
+## Remove an alongside session
+
+Log out of Umbra and sign back into your original desktop. From the checkout you used to install it, replace `ID` with the printed session ID (for example, `umbra-2`).
+
+```sh
+bash install.sh --status ID
+```
+
+Check the paths and make sure the session is inactive. If the ID is correct, remove the extra session.
+
+```sh
+bash install.sh --uninstall ID
+```
+
+The uninstaller checks the session manifest and registration files. It saves a modified profile in a private `umbra-saved-*` directory and prints the path. Your original desktop stays installed.
+
+For a fresh installation, follow the [fresh Arch recovery instructions](fresh-install.md) instead. File rollback leaves installed packages in place.
+
+## Testing
 
 Run python -IB test_session_route.py and python -IB tests/test_session_integration.py for offline regressions. Real login, hotplug, power transitions, fresh Arch and removal after use remain hardware checks.
 

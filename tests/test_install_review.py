@@ -28,6 +28,8 @@ fi
             summary=self.run_menu('\n'*5,reply,'\n'*6)
             self.assertIn('Enabled plugins\n  Umbriel Settings\n  Umbriel Keybinds\nSkipped plugins\n  Cat\n  To Do\n  Sticky Notes\n  LocalSend Plus',summary)
             self.assertNotIn('ACCEPTED',summary)
+            self.assertIn('allow 3–5 minutes',summary)
+            self.assertNotIn('LocalSend Plus may take longer',summary)
             self.assertIn('Cancelled before package changes.',summary)
         for marker in ('git clone','sudo pacman -Syu'):
             self.assertLess(source.index('if ! review_install'),source.index(marker))
@@ -37,15 +39,19 @@ fi
         for name in ('Personal','Alacritty','US','LocalSend Plus','Orbit, 30 FPS','ACCEPTED'):
             self.assertIn(name,summary)
         self.assertIn('Skipped plugins\n  None',summary)
+        self.assertIn('allow 3–5 minutes',summary)
+        self.assertIn('LocalSend Plus may take longer',summary)
 
     def test_minimal(self):
         summary=self.run_menu('1\n1\n2\n3\n','y\n')
         for text in ('Minimal','Swedish','can end your tty1 session','Noctalia Greeter now and at boot','Not offered','ACCEPTED'):
             self.assertIn(text,summary)
         self.assertNotIn('Skipped plugins',summary)
+        self.assertNotIn('allow 3–5 minutes',summary)
 
     def test_all_skipped(self):
         summary=self.run_menu('\n'*5,'y\n','2\n'*6)
+        self.assertNotIn('allow 3–5 minutes',summary)
         self.assertIn('Enabled plugins\n  None\nSkipped plugins\n  Umbriel Settings',summary)
 
 class BrowserChoice(unittest.TestCase):

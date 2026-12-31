@@ -29,9 +29,19 @@ if [[ $(systemd-detect-virt --vm 2>/dev/null) == vmware ]]; then
 fi
 if [[ $route == fresh && ${1:-} == --plan ]]; then exit 0; fi
 if [[ $route == alongside ]]; then
-    echo 'Additional session only. Existing packages, services and login manager are retained.'
-    command -v python >/dev/null || { echo 'Additional session requires an existing Python installation.' >&2; exit 1; }
-    exec python -IB ./session.py "$@"
+    echo 'Additional session. Missing dependencies are offered separately. Your login manager stays in place.'
+    if [[ ! -x /usr/bin/python ]]; then
+        if [[ ${1:-install} == --plan ]]; then
+            bash ./session-deps.sh plan bootstrap
+            bash ./session-deps.sh plan standard
+            echo 'Python is required to calculate the session ID.'
+            exit 0
+        fi
+        (( EUID != 0 )) || { echo 'Run as your regular desktop user.'; exit 1; }
+        bash ./session-deps.sh install bootstrap
+        [[ -x /usr/bin/python ]] || exit 1
+    fi
+    exec /usr/bin/python -IB ./session.py "$@"
 fi
 [[ $route == fresh ]] || exit 1
 stage=preflight
@@ -152,6 +162,11 @@ review_install() {
         printf '  %s\n' "${enabled[@]:-None}"
         printf 'Skipped plugins\n'
         printf '  %s\n' "${skipped[@]:-None}"
+    fi
+    if [[ $widgets != none ]]; then
+        echo 'After first login, stay online and allow 3–5 minutes for community plugins to install.'
+        echo 'You can use the desktop meanwhile.'
+        if [[ ,$widgets, == *,send,* ]]; then echo "LocalSend Plus may take longer to build."; fi
     fi
     echo 'Starting greetd at completion can end your tty1 session. Save work before continuing.'
     echo 'If tty1 is in use by another session, graphical login starts at the next boot.'

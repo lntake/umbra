@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Offer missing alongside desktop packages through pacman before session registration. Keep the existing login manager.
+- Explain first-login plugin timing and add optional app transparency guides.
 - Keep all six Orbit shortcuts during guided installation so rotation works when a second favourite is installed.
 - Group background apps in a detached Noctalia tray drawer with 75% background opacity.
 - Align the bundled Orbit wave across adjacent displays on fresh installs. Keep separate rows independent and preserve the original renderer.
