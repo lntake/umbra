@@ -104,6 +104,15 @@ The shortcuts alone do not install or start Orbit. After setting up
     and test -x ~/.local/bin/orbit-wallpaper-control
     and python3 -IB orbit/portal.py list
 
+Guided installs keep the complete Umbriel 1.1 binding file even with only
+wave.frag installed. Noctalia 5.8 displays shortcuts and needs no changes.
+The portal queries Orbit control API v1 on each switch and filters the
+installed shaders against favorites.txt when present. Install PS3_Home.frag
+with the default favourites and check for two + entries using the command
+above. On older installations, back up ~/.config/umbriel/bindings/orbit.toml
+and merge the missing shortcuts from umbriel/portable/bindings/orbit.toml.
+Run `umbriel config validate` and restore the backup if validation fails.
+
 Without Orbit, remove only `"bindings/orbit.toml"` from the optional
 files array in staging. Keep noctalia.toml. With Orbit, ensure these
 checks pass and at least two favourites are active. The six shortcuts are

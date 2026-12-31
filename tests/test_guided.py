@@ -66,10 +66,19 @@ class Guided(unittest.TestCase):
                     self.assertIs(shell['notification']['follow_focused_output'],True)
                     self.assertEqual(shell['osd'],dict(follow_focused_output=True,kinds=dict(media=False,media_volume=False)))
 
+    def test_orbit_keeps_rotation_before_shader_downloads(self):
+        path = 'bindings/orbit.toml'
+        template = (root/'umbriel/portable'/path).read_bytes()
+        for preset in ('standard', 'personal'):
+            with self.subTest(preset=preset):
+                c = self.trial(preset, 'recommended:us:firefox:yes:no')
+                config = tomllib.loads((c/'umbriel/config.toml').read_text())
+                self.assertIn(path, config['include']['optional']['files'])
+                self.assertEqual((c/'umbriel'/path).read_bytes(), template)
+
     def test_personal(self):
         c=self.trial('personal','personal:se:firefox:yes:yes')
         self.assertEqual(tomllib.loads((c/'umbriel/config.toml').read_text())['input']['keyboard']['layout'],'se')
-        self.assertEqual(len(tomllib.loads((c/'umbriel/bindings/orbit.toml').read_text())['keybinds']),3)
         self.assertIn('ocr',(c/'umbriel/bindings/personal.toml').read_text())
         self.assertIn('Alacritty',(c/'noctalia/96-umbra-desktop.toml').read_text())
         a=tomllib.loads((c/'alacritty/alacritty.toml').read_text())

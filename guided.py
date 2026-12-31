@@ -168,10 +168,6 @@ wallpaper_scheme = "m3-content"
         main.write_text(main.read_text().replace('"bindings/orbit.toml", ', ''))
         del selected[orbit_keys]
         (stage/orbit_keys).unlink()
-    else:
-        # Only wave.frag ships upstream. Avoid unbound favourite actions.
-        path=stage/orbit_keys
-        path.write_text(''.join(r for r in path.read_text().splitlines(True) if ' favourite' not in r and ' wallpaper' not in r))
     if profile != 'minimal':
         terminal='Alacritty' if preset=='personal' else 'kitty'
         pins=[terminal]
