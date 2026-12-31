@@ -2,9 +2,11 @@
 
 My take on a Wayland desktop for Arch Linux, built around [Noctalia](https://noctalia.dev/), [Umbriel](https://github.com/noctalia-dev/umbriel) and [Luciole](https://github.com/noctalia-dev/luciole).
 
-[Installation](#installation) · [Guides](#guides) · [Credits](#credits)
+[Installation](#installation) · [First shortcuts](docs/first-shortcuts.md) · [Guides](#guides) · [Credits](#credits)
 
-<!-- Desktop showcase goes here. -->
+![Umbra on CachyOS with the launcher, terminal and Luciole open](assets/screenshots/desktop.webp)
+
+**Watch Umbra in action** · [Dynamic theming (35s)](assets/videos/dynamic-theming.mp4) · [Window management (32s)](assets/videos/window-management.mp4) · [Finding your way around (32s)](assets/videos/ease-of-use.mp4)
 
 ## Why Umbra?
 
@@ -38,12 +40,17 @@ I’ve spent a fairly unreasonable amount of time getting an animated wallpaper 
 
 Orbit is entirely optional. A regular wallpaper works just fine.
 
-### Finding the shortcut you forgot
+### Why are there two settings menus?
 
-If you’re new to Umbriel, I’d recommend enabling two plugins when the installer asks.
+**Noctalia Settings** is where you customise the shell. That’s your bar, dock, launcher, notifications and theme.
 
-- [Umbriel Settings](https://noctalia.dev/plugins/community/umbriel-settings) by **0rz0rz0rz** lets you arrange your monitors graphically and try a new layout before committing to it.
-- [Umbriel Keybinds](https://noctalia.dev/plugins/community/umbriel-keybinds) by **soul** lets you search your actual shortcuts from the bar. Particularly useful when you’ve changed half of them yourself.
+[**Umbriel Settings**](https://noctalia.dev/plugins/community/umbriel-settings) by **0rz0rz0rz** is where you configure how your windows tile, how your mouse and keyboard behave and where your monitors sit relative to each other. If I have to drag my mouse to the right to get to the monitor on my left, this is where I go.
+
+I’d enable that plugin and [**Umbriel Keybinds**](https://noctalia.dev/plugins/community/umbriel-keybinds) by **soul** when the installer asks. Keybinds lets you search your current shortcuts from the bar. Particularly useful when you’ve changed half of them yourself.
+
+![Umbriel Keybinds showing the shortcut list on the left and Umbriel Settings on the right](assets/screenshots/umbriel-panels.png)
+
+*I’ve put the two screenshots side by side here. The plugins open one at a time.*
 
 ## Installation
 
@@ -95,11 +102,22 @@ While you wait, press **Super + Enter** twice to open a couple of terminals. Try
 
 **Super + Space** opens the launcher, **Super + E** opens Luciole and **Super + W** closes the focused window.
 
-Once **Umbriel Keybinds** is ready, I’d start there. Click the keyboard icon on the bar and search for an action to see what it’s bound to in your current setup. If you skipped the plugin, **Super + Shift + K** opens the built-in shortcut list.
+Once **Umbriel Keybinds** is ready, I’d start there. Press **Super + Ctrl + K** or click the keyboard icon on the bar and search for an action. If you skipped the plugin, **Super + Shift + K** opens the built-in shortcut list.
+
+You don’t have to memorise 120 shortcuts to get going. [These are the ones I’d learn first.](docs/first-shortcuts.md)
 
 ## Guides
 
 Want to make your apps transparent for a bit more cohesion and style? [I’ve put together guides for a few of them.](docs/apps/README.md)
+
+<details>
+<summary>See how Discord, TIDAL and Steam look on my desktop</summary>
+
+![Discord and TIDAL tiled side by side with the wallpaper visible through both](assets/screenshots/discord-tidal.webp)
+
+![Steam library, friends list and chat with transparent backgrounds](assets/screenshots/steam.webp)
+
+</details>
 
 [Keyboard presets](docs/keyboard-presets.md) · [Community plugins](docs/community.md) · [Orbit and multiple monitors](docs/orbit-fresh.md) · [Power profiles](docs/orbit-power.md) · [Browser colours](docs/helium.md) · [Manual setup](docs/arch-desktop.md) · [Rollback](docs/portable-deployment.md)
 

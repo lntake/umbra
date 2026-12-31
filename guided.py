@@ -97,6 +97,21 @@ peek = true
         text += '\n[plugin_settings."0rgl/localsend-plus"]\nvisibility = "hidden"\nauto_accept = "off"\n'
     return text
 
+def add_keybinds_panel(path, main):
+    """Add the optional panel to the staged profile without taking over a chord."""
+    def chord(key):
+        return sorted({'super': 'mod', 'control': 'ctrl'}.get(k, k)
+                      for k in key.lower().split('+'))
+    shortcut = 'Mod+Ctrl+K'
+    for file in (path, main):
+        bindings = tomllib.loads(file.read_text()).get('keybinds', {})
+        if any(chord(key) == chord(shortcut) for key in bindings):
+            print('Preserved existing binding', shortcut)
+            return
+    with path.open('a') as out:
+        print('\n"Mod+Ctrl+K" = { action = "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel # Umbriel Keybinds", repeat = false }', file=out)
+
+
 def layout_bindings(text, preset, layout):
     # Only adjust new templates. Never rewrite an imported key table.
     if preset == 'personal' and layout == 'us':
@@ -163,6 +178,8 @@ wallpaper_scheme = "m3-content"
             launch = f'gio launch /usr/share/applications/{browser}.desktop'
         rows=[r.split(' = ')[0] + f' = "spawn {launch}"' if 'xdg-settings get default-web-browser' in r else r for r in rows]
     keys.write_text('\n'.join(rows)+'\n')
+    if 'keys' in names:
+        add_keybinds_panel(keys, main)
     orbit_keys = 'umbriel/bindings/orbit.toml'
     if orbit == 'no':
         main.write_text(main.read_text().replace('"bindings/orbit.toml", ', ''))

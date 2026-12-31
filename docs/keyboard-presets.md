@@ -55,10 +55,12 @@ is user-owned. Only if installed and desired, add this to Personal's keybinds.
 
 Both use Super+Shift+K for native help, Super+E for Luciole and
 Super+Ctrl+Left/Right for column tabs, even without Orbit.
-For an already approved soul/umbriel-keybinds installation with include
-scanning enabled, optionally add this in Personal or replace Standard’s Super+K entry with
-`"Mod+K" = "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel"`.
-Check search after login. Super+Up still focuses up in Standard.
+If you select Umbriel Keybinds, the installer adds Super+Ctrl+K unless it’s already taken.
+For an existing installation with the plugin enabled, add this under `[keybinds]` in your active bindings file if the shortcut is free.
+
+```toml
+"Mod+Ctrl+K" = { action = "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel # Umbriel Keybinds", repeat = false }
+```
 
 ## Hardware media keys
 

@@ -182,6 +182,9 @@ def integrate(d,cu,cn,g):
         text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
         ensure(count==1,'Unknown browser autostart format')
     cfg.write_text(text)
+    if 'keys' in selected:
+        path = cu/'bindings.toml'
+        g['add_keybinds_panel'](path if path.exists() else cu/f'bindings/{preset}.toml', cfg)
     runpy.run_path(str(R/'session_appearance.py'))['shell'](cn,cu,d,g,selected,inherit,power,greeter_sync)
     runpy.run_path(str(R/'session_theme.py'))['stage'](d,R,H,browser_sync)
     for f in cu.rglob('*.toml'):tomllib.loads(f.read_text())

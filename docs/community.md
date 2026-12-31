@@ -7,7 +7,7 @@ During a fresh Recommended or Personal install, press **1 to enable** or **2 to 
 | dotnetrob/cat | 1.4.0 | Reads CPU statistics, loads a bundled font and opens a usage panel. |
 | nightwatch75/todo | 1.3.0 | Reads and writes a local task list, can play sounds and display reminders. |
 | ahmedhossamdev/sticky-notes | 1.4.1 | Runs a notes service, reads and writes notes, invokes local tools for storage and wallpaper colours, and opens selected web links. |
-| soul/umbriel-keybinds | 1.8.1 | Click the keyboard to search included bindings. Caches shortcuts locally. |
+| soul/umbriel-keybinds | 1.8.1 | Press Super+Ctrl+K or click the keyboard to search included bindings. Caches shortcuts locally. |
 | 0rz0rz0rz/umbriel-settings | 0.2.1 | Can edit Umbriel and XDG defaults. Review changes before saving. |
 | 0rgl/localsend-plus | 1.5.1 | Builds the bundled 2.5.1 controller with the upstream locked installer. Starts hidden with automatic acceptance off. |
 

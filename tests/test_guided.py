@@ -103,11 +103,32 @@ class Guided(unittest.TestCase):
     def test_kitty_preserved(self):
         c=self.trial('standard','minimal:us:none:no:no','kitty/kitty.conf')
         self.assertEqual((c/'kitty/kitty.conf').read_text(),'# custom')
+    def test_keybinds_panel(self):
+        for preset in ('standard', 'personal'):
+            c = self.trial(preset, 'recommended:us:none:no:no:no:keys')
+            keys = tomllib.loads((c/f'umbriel/bindings/{preset}.toml').read_text())['keybinds']
+            self.assertIn('panel-toggle soul/umbriel-keybinds:panel', keys['Mod+Ctrl+K']['action'])
+            self.assertFalse(keys['Mod+Ctrl+K']['repeat'])
+            self.assertEqual(keys['Mod+Shift+K'], 'cheatsheet-toggle')
+            if preset == 'standard':
+                self.assertEqual(keys['Mod+K'], 'window-focus-up')
+
+    def test_existing_panel_chord(self):
+        import runpy
+        add = runpy.run_path(str(root/'guided.py'))['add_keybinds_panel']
+        with tempfile.TemporaryDirectory() as tmp:
+            main, keys = Path(tmp)/'config.toml', Path(tmp)/'bindings.toml'
+            main.write_text('[keybinds]\n"Control+Super+K" = "custom"\n')
+            keys.write_text('[keybinds]\n')
+            add(keys, main)
+            self.assertEqual(keys.read_text(), '[keybinds]\n')
+
     def test_community(self):
         c=self.trial('personal','personal:se:firefox:yes:yes:auto:cat,notes')
         d=tomllib.loads((c/'noctalia/96-umbra-desktop.toml').read_text())
         self.assertEqual(d['plugins']['enabled'],['dotnetrob/cat','ahmedhossamdev/sticky-notes'])
         self.assertNotIn('umbra_todo',d['widget'])
+        self.assertNotIn('Mod+Ctrl+K', (c/'umbriel/bindings/personal.toml').read_text())
     def test_minimal(self):
         c=self.trial('personal','minimal:us:none:no:no')
         self.assertFalse((c/'umbriel/bindings/orbit.toml').exists())
