@@ -32,10 +32,10 @@ esac''')
         path.write_text('#!/bin/bash\n'+body+'\n')
         path.chmod(0o755)
 
-    def invoke(self,profile='standard',mode='install',answer='yes',ok=True,**env):
+    def invoke(self,profile='standard',mode='install',answer='yes',ok=True,options=(),**env):
         values=dict(PATH=str(self.root/'bin'), LOG=str(self.log), PLAN='umbriel', RC='0', SUDO_RC='0')
         values.update(env)
-        result=subprocess.run(['/usr/bin/bash','-c',self.script,'deps',mode,profile],
+        result=subprocess.run(['/usr/bin/bash','-c',self.script,'deps',mode,profile,*options],
                               input=answer+'\n',text=True,capture_output=True,env=values)
         self.assertEqual(result.returncode==0,ok,result)
         return result.stdout
@@ -45,6 +45,15 @@ esac''')
         for answer in ('','no','unexpected'):
             self.invoke(answer=answer,ok=False)
         self.assertFalse(self.log.exists())
+
+    def test_optional_settings_dependencies(self):
+        self.invoke(options=('settings',))
+        self.assertIn('python-tomlkit libnotify',self.log.read_text())
+        self.tool('python')
+        self.tool('notify-send')
+        self.log.unlink()
+        self.invoke(options=('settings',))
+        self.assertNotIn('python-tomlkit',self.log.read_text())
 
     def test_existing_desktop(self):
         for cmd in ('start-umbriel','umbriel','noctalia','luciole','kitty'):

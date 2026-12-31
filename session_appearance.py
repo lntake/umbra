@@ -1,5 +1,5 @@
-"""Private Noctalia profile from selected settings and reviewed local plugins."""
-import runpy,os,subprocess as sp,tomllib,shutil,json
+"""Private Noctalia profile from selected settings and selected community plugins."""
+import runpy,os,subprocess as sp,tomllib,shutil,json,tempfile
 from pathlib import Path
 H=Path.home()
 def need(ok,msg):
@@ -110,6 +110,68 @@ def render(plan):
 def export(env):
     raw=sp.check_output(['noctalia','config','export','full','--credentials','omit'],env=env,timeout=30,stderr=sp.PIPE)
     return tomllib.loads(raw.decode())
+COMMUNITY = 'https://github.com/noctalia-dev/community-plugins.git'
+RECOMMENDED = ('settings','keys')
+
+def compatible_plugin(root,ident,widget):
+    if not (root/'plugin.toml').is_file():
+        return False
+    need(root.resolve()==root and all(not x.is_symlink() and (x.is_file() or x.is_dir()) for x in root.rglob('*')),'Review plugin links')
+    try:
+        meta=tomllib.loads((root/'plugin.toml').read_text())
+        if meta.get('id')!=ident or not any(w.get('id')==widget for w in meta.get('widget',[])):
+            return False
+        if ident=='soul/umbriel-keybinds':
+            options={opt['key'] for panel in meta.get('panel',[]) for opt in panel.get('setting',[])}
+            if not {'config_path','scan_includes'} <= options:
+                return False
+        if ident=='0rz0rz0rz/umbriel-settings' and not any('gui-config-path' in f.read_text() for f in root.rglob('*.py')):
+            return False
+        sp.run(['noctalia','plugins','lint',root],check=True,timeout=30)
+        # Lint alone accepts manifests targeting an unsupported plugin API.
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)
+            cfg=path/'config/noctalia'
+            cfg.mkdir(parents=True)
+            (cfg/'config.toml').write_text('[plugins]\nenabled = '+json.dumps([ident])+'\n')
+            dest=path/'data/noctalia/plugins'/root.name
+            shutil.copytree(root,dest)
+            env=dict(os.environ,**{'NOCTALIA_'+k+'_HOME':str(path/k.lower()) for k in ('CONFIG','DATA','STATE')})
+            result=sp.run(['noctalia','config','validate',cfg],env=env,check=True,
+                          capture_output=True,text=True,timeout=25)
+            if 'ignoring plugin' in result.stderr+result.stdout:
+                print('Noctalia ignored',ident)
+                return False
+    except (ValueError,TypeError,KeyError,AttributeError,sp.SubprocessError) as err:
+        print('Plugin compatibility check failed:',ident,err)
+        return False
+    print('Using',ident,meta.get('version','unknown version'))
+    return True
+
+def fetch_recommended(dest,missing):
+    """Check out only the requested directories, as the desktop user."""
+    print('Fetching selected community plugins:', *missing, flush=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        def git(*args):
+            sp.run(['git','-C',tmp,*args],check=True,timeout=180,
+                   env=dict(os.environ,GIT_TERMINAL_PROMPT='0'))
+        try:
+            git('init','-q')
+            git('remote','add','origin',COMMUNITY)
+            git('fetch','-q','--no-tags','--depth=1','--filter=blob:none','origin','main')
+        except (OSError,sp.SubprocessError) as err:
+            print('WARNING: Cannot download community plugins:',err)
+            return
+        for name,(ident,widget) in missing.items():
+            try:
+                git('checkout','-q','FETCH_HEAD','--',name)
+            except sp.SubprocessError as err:
+                print('WARNING: Cannot fetch',name,err)
+                continue
+            root=Path(tmp)/name
+            if compatible_plugin(root,ident,widget):
+                shutil.copytree(root,dest/name)
+
 def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
     cfg=cu/'config.toml'
     src=Path(os.environ.get('XDG_CONFIG_HOME') or H/'.config')/'umbriel/noctalia.toml'
@@ -124,22 +186,22 @@ def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
         env.pop('NOCTALIA_'+k.upper()+'_HOME',None)
     host=export(env) if inherit or selected else {}
     active=host.get('plugins',{}).get('enabled',[])
+    dest=d/'data/noctalia/plugins'
     keys=[]
+    missing={}
     for k in selected:
         ident=g['PLUGINS'][k]
         name=ident.split('/')[-1]
-        if ident not in active:
-            print('Skipped inactive:',ident);continue
         roots=[H/'.local/state/noctalia/plugins/materialized/community'/name,H/'.local/share/noctalia/plugins'/name]
-        roots=[r for r in roots if (r/'plugin.toml').is_file()]
-        if len(roots)!=1:
-            print('No unambiguous local copy:',ident);continue
+        roots=[r for r in roots if (r/'plugin.toml').is_file()] if ident in active else []
+        widget=g['WIDGETS'][k].split(':')[-1]
+        if len(roots)!=1 or not compatible_plugin(roots[0],ident,widget):
+            if k in RECOMMENDED:
+                missing[name]=(ident,widget)
+            else:
+                print('Skipped unavailable or incompatible local plugin:',ident)
+            continue
         root=roots[0]
-        need(root.resolve()==root and all(not x.is_symlink() and (x.is_file() or x.is_dir()) for x in root.rglob('*')),'Review plugin links')
-        meta=tomllib.loads((root/'plugin.toml').read_text())
-        version={'keys':'1.7.1','todo':'1.3.0','cat':'1.4.0','notes':'1.4.1','send':'1.5.1','settings':'0.2.1'}[k]
-        if meta.get('id')!=ident or meta.get('version')!=version:
-            print('Skipped unreviewed version:',ident);continue
         if k=='send':
             api=runpy.run_path(str(Path(__file__).with_name('first_login.py')))
             if api['digest'](root/'controller')!=api['controller_hash']:
@@ -147,18 +209,25 @@ def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
             paths=[Path(shutil.which('localsend-controller') or '/nonexistent'),H/'.cargo/bin/localsend-controller',H/'.local/bin/localsend-controller']
             if not any(x.is_file() and os.access(x,os.X_OK) for x in paths):
                 print('Skipped LocalSend Plus: existing controller required');continue
-        shutil.copytree(root,d/'data/noctalia/plugins'/name)
-        if k=='settings':
-            isolate_settings(d/'data/noctalia/plugins'/name,d)
-        keys.append(k)
-    if 'settings' in selected:
-        if 'settings' in keys:
-            print('Open Umbriel Settings → Outputs to arrange monitors and select refresh rates. Use Try before Keep.')
+        shutil.copytree(root,dest/name)
+    if missing:
+        fetch_recommended(dest,missing)
+    for k in selected:
+        name=g['PLUGINS'][k].split('/')[-1]
+        if (dest/name/'plugin.toml').is_file():
+            keys.append(k)
+        elif k in RECOMMENDED:
+            print('WARNING: No compatible copy of',name,'available. Continuing without its button.')
+    if 'settings' in keys:
+        try:
+            isolate_settings(dest/'umbriel-settings',d)
+        except (RuntimeError,SyntaxError,ValueError,IndexError) as err:
+            print('WARNING: Cannot isolate Settings. Skipping it to protect the host profile:',err)
+            keys.remove('settings')
+            shutil.rmtree(dest/'umbriel-settings')
         else:
-            print('WARNING: No Umbriel Settings button. Continuing without graphical monitor controls. Check the original session for an active, reviewed Umbriel Settings 0.2.1 copy.')
-    if 'keys' in selected and 'keys' not in keys:
-        print('WARNING: No Keybinds button. Check the original session for an active Umbriel Keybinds 1.7.1 copy. Super+Shift+K opens the native shortcut list.')
-    print('Local plugins:',keys)
+            print('Open Umbriel Settings → Outputs to arrange monitors and select refresh rates. Use Try before Keep.')
+    print('Private plugins:',keys)
     paths=[]
     for root in (H/'.local/state/umbra-orbit',H/'.cache/orbit-wallpaper-engine'):
         paths.extend(x for x in root.glob('*.png') if x.is_file() and not x.is_symlink())

@@ -240,13 +240,13 @@ class Phase(unittest.TestCase):
         (u/'config.toml').touch()
         plugin=self.h/'.local/state/noctalia/plugins/materialized/community/localsend-plus'
         plugin.mkdir(parents=True)
-        (plugin/'plugin.toml').write_text('id="0rgl/localsend-plus"\nversion="1.5.1"')
+        (plugin/'plugin.toml').write_text('id="0rgl/localsend-plus"\nversion="1.6.1"\n[[widget]]\nid="widget"')
         keys=plugin.parent/'umbriel-keybinds'
         keys.mkdir()
-        (keys/'plugin.toml').write_text('id="soul/umbriel-keybinds"\nversion="1.7.1"')
+        (keys/'plugin.toml').write_text('id="soul/umbriel-keybinds"\nversion="2.0.0"\n[[widget]]\nid="bar"\n[[panel]]\nsetting=[{key="config_path"},{key="scan_includes"}]')
         (plugin/'controller').mkdir()
         s['export']=lambda env:dict(plugins=dict(enabled=['0rgl/localsend-plus','soul/umbriel-keybinds']),widget=dict(workspaces=dict(hide_when_empty=True),tray=dict(drawer=True,detached_panel=True,drawer_background_opacity=0.75,peek=False,pinned=[])))
-        with patch.object(sp,'run'),patch.object(runpy,'run_path',return_value=dict(digest=lambda p:'ok',controller_hash='ok')),patch.object(shutil,'which',return_value='/bin/sh'):
+        with patch.object(sp,'run',return_value=sp.CompletedProcess([],0,'','')),patch.object(runpy,'run_path',return_value=dict(digest=lambda p:'ok',controller_hash='ok')),patch.object(shutil,'which',return_value='/bin/sh'):
             s['shell'](n,u,self.d,g,['send','keys'],False,False)
         self.assertEqual(tomllib.loads((n/'config.toml').read_text())['plugins']['enabled'],['0rgl/localsend-plus','soul/umbriel-keybinds'])
         prefs=tomllib.loads((n/'config.toml').read_text())['plugin_settings']['soul/umbriel-keybinds']

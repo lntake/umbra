@@ -211,8 +211,12 @@ def own(p,b):
     return not p.is_symlink() and p.is_file() and p.stat().st_uid==0 and p.read_bytes()==b
 def registered(p,b):
     if own(p,b):return True
-    # Match the two previously shipped launchers exactly.
+    # Older sessions used the original checksum gate. Match their full contents.
     if p!=L:return False
+    if b'# Check the packaged launcher' in b:
+        legacy=b[:b.index(b'# Check the packaged launcher')]+b'[[ $(/usr/bin/sha256sum /usr/bin/start-umbriel) == 0283fe389e0c7f97* ]] || exit 1\n'+b[b.index(b'exec 9>>'):]
+        if own(p,legacy):return True
+        b=legacy
     start=b.find(b'if validation=$(')
     end=b.find(b'oldmask=$(umask)',start)
     if start<0 or end<0:return False
@@ -233,7 +237,7 @@ def register(p,b):
     ensure(own(p,b),'Installation integrity failed '+str(p))
 def check():
     ensure(Path('/usr/share/wayland-sessions/umbriel.desktop').is_file(),'Packaged Umbriel session required. Check installed packages.')
-    ensure(digest(Path('/usr/bin/start-umbriel').read_bytes()).startswith('0283fe389e0c7f97'),'Recheck updated start-umbriel')
+    sp.run(['/usr/bin/bash','-s','--','--check-launcher'],input=artifacts()[L],check=True)
     ensure(not present(drop),'Runtime selector present')
     ensure('argv[]=/usr/bin/umbriel ;' in ctl('show','umbriel.service','-p','ExecStart','--value'),'Nonstandard compositor ExecStart')
     ensure(not ctl('show','umbriel.service','-p','DropInPaths','--value'),'Existing service drop-ins need review')
@@ -336,14 +340,14 @@ def choose_settings():
 def choose_plugins():
     selected=[]
     print('Optional third-party plugins run as your user and can access files, run commands and use the network.')
-    print('Copies come from your local installation. Version labels do not verify contents.')
+    print('Settings and Keybinds use compatible active local copies or download the current version from noctalia-dev/community-plugins on GitHub.')
     print('Umbra offers no plugin support or warranty. Enable only plugins you trust at your own risk.')
     print('Strongly recommended: Settings for displays and Keybinds for shortcut search.')
-    if confirm('Enable Umbriel Settings for monitor placement and refresh rates? Copies an active local third-party plugin that runs as your user.',True):
+    if confirm('Enable Umbriel Settings for monitor placement and refresh rates? Requires python-tomlkit. May download the plugin.',True):
         selected.append('settings')
-    if confirm('Enable Umbriel Keybinds to search custom shortcuts and included files? Copies a local third-party plugin that runs as your user and caches shortcuts.',True):
+    if confirm('Enable Umbriel Keybinds to search custom shortcuts and included files? Caches shortcuts. May download the plugin.',True):
         selected.append('keys')
-    if confirm('Copy other reviewed, active local plugins? Third-party code runs as your user.'):
+    if confirm('Copy other compatible, active local plugins you trust? Third-party code runs as your user.'):
         for k,name in [('cat','Cat'),('todo','To Do'),('notes','Sticky Notes')]:
             if confirm(name,True):selected.append(k)
         if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off. Review firewall rules and avoid untrusted networks.'):selected.append('send')
@@ -388,7 +392,8 @@ def main():
         animated=choose_orbit()
         extras=animated and confirm('Copy additional local shaders for cycling?')
         profile='import' if inherit and (U/'config.toml').is_file() else preset
-        sp.run(['/usr/bin/bash',R/'session-deps.sh','install',profile],check=True)
+        options=['settings'] if 'settings' in selected else []
+        sp.run(['/usr/bin/bash',R/'session-deps.sh','install',profile,*options],check=True)
         print('Checking the session. Packages are kept even if registration fails.')
         install()
         print('Select',title,'at normal login. ID:',slug)

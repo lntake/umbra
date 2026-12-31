@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fetch selected Settings and Keybinds plugins for alongside profiles when no compatible local copy exists. Check plugin features and Umbriel launcher compatibility across updates.
+- Detect more desktop and login manager packages, saved configurations and custom session directories before selecting a fresh installation.
 - Offer missing alongside desktop packages through pacman before session registration. Keep the existing login manager.
 - Explain first-login plugin timing and add optional app transparency guides.
 - Keep all six Orbit shortcuts during guided installation so rotation works when a second favourite is installed.

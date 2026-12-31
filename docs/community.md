@@ -7,7 +7,7 @@ During a fresh Recommended or Personal install, press **1 to enable** or **2 to 
 | dotnetrob/cat | 1.4.0 | Reads CPU statistics, loads a bundled font and opens a usage panel. |
 | nightwatch75/todo | 1.3.0 | Reads and writes a local task list, can play sounds and display reminders. |
 | ahmedhossamdev/sticky-notes | 1.4.1 | Runs a notes service, reads and writes notes, invokes local tools for storage and wallpaper colours, and opens selected web links. |
-| soul/umbriel-keybinds | 1.7.1 (upstream documentation only) | Click the keyboard to search included bindings. Caches shortcuts locally. |
+| soul/umbriel-keybinds | 1.8.1 | Click the keyboard to search included bindings. Caches shortcuts locally. |
 | 0rz0rz0rz/umbriel-settings | 0.2.1 | Can edit Umbriel and XDG defaults. Review changes before saving. |
 | 0rgl/localsend-plus | 1.5.1 | Builds the bundled 2.5.1 controller with the upstream locked installer. Starts hidden with automatic acceptance off. |
 
@@ -15,13 +15,13 @@ During a fresh Recommended or Personal install, press **1 to enable** or **2 to 
 
 ## Trust and support
 
-These independently maintained plugins can access your files, run programs and communicate over the network as your account. Choose only plugins you trust. Umbra provides the choices for convenience, without support or warranty for third-party code. Fresh installs follow Noctalia's current source. Alongside profiles copy selected local versions. A matching version label alone cannot verify their contents. Existing SSH Launcher installations remain under the user's control.
+These independently maintained plugins can access your files, run programs and communicate over the network as your account. Choose only plugins you trust. Umbra provides the choices for convenience, without support or warranty for third-party code. Fresh installs follow Noctalia's current source. Alongside profiles prefer compatible active local copies. Selecting Settings or Keybinds also permits fetching the current version from [Noctalia community plugins](https://github.com/noctalia-dev/community-plugins) if needed. Other widgets are local only. A matching version label alone cannot verify their contents. Existing SSH Launcher installations remain under the user's control.
 
 ## Implementation and checks
 
 Umbriel 1.1 owns session startup and shortcut handling. Its native help remains on Super+Shift+K. Standard keeps Super+K for upward focus. No shortcut changes are necessary for bar widgets.
 
-Noctalia 5.8 provides [declarative plugin activation](https://docs.noctalia.dev/noctalia/v5.8.0/plugins/) and [named widget instances](https://docs.noctalia.dev/noctalia/v5.8.0/bar/widgets/). The guided profile writes only the selected IDs and their instances. With all plugins skipped it writes no plugin list. Noctalia owns downloads, compatibility checks, updates and plugin storage. Existing GUI overrides take precedence. An unavailable source or incompatible plugin may leave a selected widget absent. Check Settings → Plugins. The first login needs network access to fetch community code.
+Noctalia 5.8 provides [declarative plugin activation](https://docs.noctalia.dev/noctalia/v5.8.0/plugins/) and [named widget instances](https://docs.noctalia.dev/noctalia/v5.8.0/bar/widgets/). The guided profile writes only the selected IDs and their instances. With all plugins skipped it writes no plugin list. For fresh profiles, Noctalia owns downloads, compatibility checks, updates and plugin storage. Existing GUI overrides take precedence. An unavailable source or incompatible plugin may leave a selected widget absent. Check Settings → Plugins. The first login needs network access to fetch community code.
 
 Workspaces and clipboard lead the bar. Sticky Notes, To Do, LocalSend and Keybinds follow when selected. The launcher remains available by shortcut. The spacer between the date and clock anchors the centre of the bar, even when Cat is enabled. Media shows the title and artist during playback and hides on pause, stop or player exit. The audio visualiser stays visible while idle. Existing media visibility preferences can be imported. Network details expand on hover. The Simple launcher uses compact rows and hides category chips. The dock uses the installed terminal, file manager and selected browser desktop IDs. The trial does not import private application lists.
 

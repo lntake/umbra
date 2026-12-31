@@ -7,7 +7,18 @@ rt=$XDG_RUNTIME_DIR
 lock=$rt/umbra-session.lock
 drop=$rt/systemd/user/umbriel.service.d/98-umbra-session.conf
 ctl() { /usr/bin/systemctl --user "$@"; }
-[[ $(/usr/bin/sha256sum /usr/bin/start-umbriel) == 0283fe389e0c7f97* ]] || exit 1
+# Check the packaged launcher at installation and at login.
+launcher=/usr/bin/start-umbriel
+if [[ ! -x $launcher || ! -f $launcher || -L $launcher ]] ||
+   [[ $(/usr/bin/stat -c %u "$launcher") != 0 || -w $launcher ]] ||
+   ! /usr/bin/pacman -Qqo "$launcher" >/dev/null ||
+   ! /usr/bin/sh -n "$launcher" ||
+   ! /usr/bin/grep -Eq '^[[:space:]]*systemctl --user --wait start umbriel[.]service([[:space:]]|$)' "$launcher" ||
+   ! /usr/bin/grep -Eq '^[[:space:]]*systemctl --user start .*umbriel-shutdown[.]target' "$launcher"; then
+    echo 'Umbra needs the packaged systemd start-umbriel launcher.' >&2
+    exit 1
+fi
+if [[ ${1:-} == --check-launcher ]]; then exit 0; fi
 exec 9>>"$lock"
 /usr/bin/flock -n 9 || exit 1
 [[ $(ctl show umbriel.service -p ActiveState --value) =~ ^(inactive|failed)$ ]] || exit 1

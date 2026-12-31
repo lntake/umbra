@@ -17,6 +17,10 @@ else
     fi
     [[ -x /usr/bin/noctalia ]] || missing+=(noctalia)
     need flock util-linux
+    if [[ ${3:-} == settings ]]; then
+        /usr/bin/python -IB -c 'import tomlkit' 2>/dev/null || missing+=(python-tomlkit)
+        need notify-send libnotify
+    fi
     case $profile in
         standard|personal)
             need luciole luciole

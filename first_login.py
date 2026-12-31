@@ -84,7 +84,7 @@ def build():
         raise SystemExit('Expected one LocalSend source')
     meta = tomllib.loads(roots[0].read_text())
     src = roots[0].parent/'controller'
-    if (meta.get('id') != plugin or meta.get('version') != '1.5.1'
+    if (meta.get('id') != plugin
             or digest(src) != controller_hash or not privacy()):
         raise SystemExit('LocalSend source or settings changed. Review before building.')
     if (home/'.cargo/bin/localsend-controller').exists():

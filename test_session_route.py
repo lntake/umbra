@@ -33,12 +33,14 @@ class Routing(unittest.TestCase):
         s=runpy.run_path(str(here/'session.py'))['registered'].__globals__
         s['choose_slot']('Umbra 5','umbra-5')
         launcher=s['artifacts']()[s['L']]
+        current=launcher
+        launcher=current[:current.index(b'# Check the packaged launcher')]+b'[[ $(/usr/bin/sha256sum /usr/bin/start-umbriel) == 0283fe389e0c7f97* ]] || exit 1\n'+current[current.index(b'exec 9>>'):]
         prior=launcher[:launcher.index(b'if validation=$(')]+b'/usr/bin/umbriel config validate -c "$cfg" || exit 1\n'+launcher[launcher.index(b'oldmask='):]
         old=prior.replace(b'/session_graph.py" >/dev/null',b'/session_graph.py"')
         self.assertNotEqual(old,launcher)
-        for actual,ok in ((launcher,True),(prior,True),(old,True),(old+b'# changed',False)):
+        for actual,ok in ((current,True),(launcher,True),(prior,True),(old,True),(old+b'# changed',False)):
             s['own']=lambda p,b:b==actual
-            self.assertEqual(s['registered'](s['L'],launcher),ok)
+            self.assertEqual(s['registered'](s['L'],current),ok)
 
     def test_graph(self):
         for rel in ('ConsistsOf','PartOf','After','Before','Requisite','Requires','Wants','BindsTo','Upholds'):
@@ -110,7 +112,32 @@ class Routing(unittest.TestCase):
             route('fresh')
             route('alongside',DM='loaded')
             route('alongside',WAYLAND_DISPLAY='wayland-0')
-            route('alongside',PKG='plasma-workspace')
+            route('fresh', XDG_SESSION_TYPE='tty', PKG='base\nplasma-framework\ngtk4')
+            for key, value in [('DESKTOP_SESSION','custom'), ('XDG_SESSION_TYPE','wayland'),
+                               ('XDG_SESSION_TYPE','x11'), ('XDG_SESSION_DESKTOP','gnome')]:
+                route('alongside', **{key:value})
+            for package in ('plasma-workspace gnome-shell gnome-session xfce4-session cinnamon '
+                            'mate-session-manager lxqt-session cosmic-session budgie-desktop lxsession '
+                            'pantheon-session deepin-session enlightenment i3-wm openbox sway swayfx '
+                            'hyprland hyprland-git niri umbriel noctalia awesome bspwm qtile xmonad '
+                            'labwc wayfire river dwm dwl icewm fluxbox herbstluftwm sddm lightdm '
+                            'gdm greetd ly plasma-login-manager').split():
+                with self.subTest(package=package):
+                    route('alongside',PKG='base\n'+package+'\nbash')
+            custom=Path(root)/'custom/wayland-sessions/unknown.desktop'
+            custom.parent.mkdir(parents=True)
+            custom.touch()
+            route('alongside', XDG_DATA_DIRS=root+'/other:'+root+'/custom')
+            route('fresh')
+            for config in ('gnome-shell cinnamon mate-session lxqt lxsession cosmic budgie-desktop '
+                           'deepin xfce4 plasmashellrc i3 bspwm awesome qtile openbox labwc river '
+                           'wayfire.ini xmonad hypr sway niri').split():
+                path=Path(root)/'.config'/config
+                path.parent.mkdir(exist_ok=True)
+                path.touch()
+                route('alongside')
+                path.unlink()
+                route('fresh')
             for f in ('.local/share/umbra-6-session/manifest.json','usr/share/xsessions/a.desktop','usr/share/wayland-sessions/a.desktop','.config/umbriel/config.toml'):
                 path=Path(root)/f
                 path.parent.mkdir(parents=True,exist_ok=True)

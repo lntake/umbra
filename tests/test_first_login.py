@@ -31,6 +31,11 @@ class FirstLogin(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertIn('No guided bar configuration',error)
         self.assertNotIn('PASS',output)
+    def test_new_plugin_version_same_controller(self):
+        (self.root/'plugin.toml').write_text('id="0rgl/localsend-plus"\nversion="2.0.0"')
+        f.build()
+        self.assertTrue(self.run_cmd.called)
+
     def test_build(self):
         f.build()
         self.assertEqual(self.run_cmd.call_args.args[0][-1],str(self.src/'update.sh'))
