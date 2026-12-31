@@ -4,9 +4,7 @@ My take on a Wayland desktop for Arch Linux, built around [Noctalia](https://noc
 
 [Installation](#installation) · [First shortcuts](docs/first-shortcuts.md) · [Guides](#guides) · [Credits](#credits)
 
-![Umbra on CachyOS with the launcher, terminal and Luciole open](assets/screenshots/desktop.webp)
-
-**Watch Umbra in action** · [Dynamic theming (35s)](assets/videos/dynamic-theming.mp4) · [Window management (32s)](assets/videos/window-management.mp4) · [Finding your way around (32s)](assets/videos/ease-of-use.mp4)
+![Umbra on CachyOS with the launcher, terminal and Luciole open](https://github.com/user-attachments/assets/1ad4bb2d-35c9-4fb1-9c5a-bb41af7cbb93)
 
 ## Why Umbra?
 
@@ -32,6 +30,8 @@ If you’re coming from Hyprland, Dwindle should feel familiar. If you’ve been
 
 Umbriel lets you change layouts per workspace. I can keep my main monitor tiled, scroll through chat windows on another and leave the third one alone. Umbra’s shortcuts cycle through Dwindle, Stacking and Scrolling.
 
+https://github.com/user-attachments/assets/09dc7724-7b1b-4d0c-b5ca-285cde961097
+
 ### The wallpapers, obviously
 
 I’ve spent a fairly unreasonable amount of time getting an animated wallpaper to line up across three monitors.
@@ -39,6 +39,8 @@ I’ve spent a fairly unreasonable amount of time getting an animated wallpaper 
 [Orbit](https://github.com/CleanShirtUK/orbit-wallpaper-engine) renders the shaders. Noctalia pulls colours from the wallpaper and carries them through to the window borders, terminal and file manager. You can pause the animation and keep the exact scene and colours, which is particularly handy on a laptop. There’s an optional power-saver hook for that too.
 
 Orbit is entirely optional. A regular wallpaper works just fine.
+
+https://github.com/user-attachments/assets/58e13a3e-5c3a-454f-818a-e12b1968844b
 
 ### Why are there two settings menus?
 
@@ -48,9 +50,11 @@ Orbit is entirely optional. A regular wallpaper works just fine.
 
 I’d enable that plugin and [**Umbriel Keybinds**](https://noctalia.dev/plugins/community/umbriel-keybinds) by **soul** when the installer asks. Keybinds lets you search your current shortcuts from the bar. Particularly useful when you’ve changed half of them yourself.
 
-![Umbriel Keybinds showing the shortcut list on the left and Umbriel Settings on the right](assets/screenshots/umbriel-panels.png)
+![Umbriel Keybinds showing the shortcut list on the left and Umbriel Settings on the right](https://raw.githubusercontent.com/lntake/umbra/9fdea212527781dcd7832d2476557b0fd76b25a1/assets/screenshots/umbriel-panels.png)
 
 *I’ve put the two screenshots side by side here. The plugins open one at a time.*
+
+https://github.com/user-attachments/assets/628a0f9d-4e82-46ac-b79a-7d4af0ca5cfb
 
 ## Installation
 
@@ -81,7 +85,7 @@ Run it from a local console and save your work on tty1 first. Starting the greet
 Use your regular account. You’ll need Git, sudo access and a working internet connection.
 
 ```sh
-git clone https://github.com/lntake/umbra.git
+git clone --depth 1 https://github.com/lntake/umbra.git
 cd umbra
 bash install.sh --plan
 ```
@@ -113,9 +117,9 @@ Want to make your apps transparent for a bit more cohesion and style? [I’ve pu
 <details>
 <summary>See how Discord, TIDAL and Steam look on my desktop</summary>
 
-![Discord and TIDAL tiled side by side with the wallpaper visible through both](assets/screenshots/discord-tidal.webp)
+![Discord and TIDAL tiled side by side with the wallpaper visible through both](https://github.com/user-attachments/assets/b58051a7-24ae-4533-a85a-eb1e138f08a1)
 
-![Steam library, friends list and chat with transparent backgrounds](assets/screenshots/steam.webp)
+![Steam library, friends list and chat with transparent backgrounds](https://github.com/user-attachments/assets/2a10a61b-11b3-47f0-9323-6504c370bccd)
 
 </details>
 
