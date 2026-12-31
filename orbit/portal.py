@@ -319,9 +319,9 @@ def set_layer(enabled):
     run('noctalia', 'msg', 'config-set', 'wallpaper.enabled', str(enabled).lower())
     require(layer() == enabled, 'Wallpaper layer change unconfirmed')
 
-def wallpaper():
+def wallpaper(*connector):
     from PIL import Image
-    path = Path(run('noctalia', 'msg', 'wallpaper-get'))
+    path = Path(run('noctalia', 'msg', 'wallpaper-get', *connector))
     require(path.parent == state and not path.is_symlink(), 'Expected Umbra snapshot')
     digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
     require(path.name == f'orbit-{digest}.png', 'Snapshot hash mismatch')
@@ -351,11 +351,52 @@ def save_static(record, automatic):
         os.fsync(out.fileno())
     os.replace(out.name, static_record)
 
+def shared_outputs():
+    # Portable multi-output sync leaves the native backgrounds mapped.
+    if native_surface() and layer():
+        names = portable_outputs()
+        if len(names) > 1:
+            return names
+    return []
+
+
+def shared_snapshots(names, animated=False):
+    for name in names:
+        require(mapped(name, 'noctalia-wallpaper'), f'Missing wallpaper on {name}')
+        if animated:
+            require(mapped(name, 'orbit-wallpaper-engine'), f'Missing Orbit on {name}')
+    snapshots = {name: wallpaper(name) for name in names}
+    require(shared_outputs() == names, 'Display layout changed during animation switch')
+    return snapshots
+
+
+def current_snapshot(saved):
+    if isinstance(saved['snapshot'], dict):
+        return shared_snapshots(sorted(saved['snapshot']))
+    return cold_wallpaper() if saved.get('cold') else wallpaper()
+
+
 def freeze(automatic=False):
-    require(not static_record.exists() and not layer(), 'Check animation status first')
+    require(not static_record.exists(), 'Already in static mode')
+    names = shared_outputs()
+    require(names or not layer(), 'Check animation status first')
     require(service_state() == 'active', 'Renderer must be running')
     original = ready_settings()
-    snapshot = wallpaper()
+    snapshot = shared_snapshots(names, animated=True) if names else wallpaper()
+    if names:
+        require(ready_settings() == original and shared_snapshots(names, animated=True) == snapshot,
+                'Wallpaper or renderer changed')
+        save_static(dict(original=original, snapshot=snapshot), automatic)
+        try:
+            run('systemctl', '--user', 'stop', unit)
+            require(service_state() == 'inactive' and shared_snapshots(names) == snapshot,
+                    'Static mode unconfirmed')
+        except Exception:
+            run('systemctl', '--user', 'start', unit)
+            login_wait(lambda: ready_settings() == original, 'renderer recovery')
+            static_record.unlink()
+            raise
+        return
     delay = float(run('noctalia', 'msg', 'config-get', 'wallpaper.transition_duration'))
     require(0 <= delay <= 30000, 'Unexpected transition duration')
     save_static(dict(original=original, snapshot=snapshot), automatic)
@@ -403,6 +444,13 @@ def resume():
         run('systemctl', '--user', 'start', '--no-block', 'umbra-orbit-sync.service')
         static_record.unlink()
         return True
+    names = shared_outputs()
+    if names:
+        login_wait(lambda: all(mapped(n, 'orbit-wallpaper-engine') for n in names),
+                   'Orbit backgrounds on all displays', seconds=5)
+        require(shared_outputs() == names, 'Display layout changed during resume')
+        static_record.unlink()
+        return True
     if layer():
         set_layer(False)
     static_record.unlink()
@@ -411,7 +459,7 @@ def resume():
 def animation(action):
     require(session(), 'Run in Umbriel')
     with lock('cycle.lock'):
-        awaiting_snapshot = False
+        keep_wallpaper = False
         toggle = action == 'toggle'
         if toggle:
             action = 'on' if static_record.exists() else 'off'
@@ -423,14 +471,14 @@ def animation(action):
             else:
                 freeze()
         elif action == 'on':
-            awaiting_snapshot = resume()
+            keep_wallpaper = resume()
         else:
             require(action == 'status', 'Use animation status, off, on or toggle')
         observed = service_state(), layer(), static_record.exists()
         print('Renderer', observed[0], 'Noctalia wallpaper', observed[1],
               'static record', observed[2])
         if action != 'status':
-            expected = ('inactive', True, True) if action == 'off' else ('active', awaiting_snapshot, False)
+            expected = ('inactive', True, True) if action == 'off' else ('active', keep_wallpaper, False)
             require(observed == expected, 'Unexpected animation state. Check animation status')
     if toggle:
         fps_notify('Wallpaper animation ' + action)
@@ -439,7 +487,7 @@ def watcher_start():
     with lock('cycle.lock', wait=True):
         if static_record.exists():
             saved = json.loads(static_record.read_text())
-            if layer() and wallpaper() == saved['snapshot']:
+            if layer() and current_snapshot(saved) == saved['snapshot']:
                 return
             resume()
         else:
@@ -580,7 +628,7 @@ def profile():
 
 def resume_auto():
     saved = json.loads(static_record.read_text())
-    current = cold_wallpaper() if saved.get('cold') else wallpaper()
+    current = current_snapshot(saved)
     require(current == saved['snapshot'],
             'Wallpaper changed. Inspect before manual resume.')
     require(api('config', 'get', '--json').get('pending_changes') == [],
@@ -639,7 +687,7 @@ def login():
             save_static(dict(original=None, cold=True, snapshot=cold_wallpaper()), True)
         if current in ('balanced', 'performance') and auto_static():
             if resume_auto():
-                print('Orbit login ready, first snapshot queued', flush=True)
+                print('Orbit login ready, native wallpaper retained', flush=True)
                 return
         elif static_record.exists():
             print('Static mode preserved')

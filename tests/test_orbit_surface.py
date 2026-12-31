@@ -10,6 +10,59 @@ def animation_fixture():
 
 
 class Native(unittest.TestCase):
+    def multi_setup(self):
+        self.names = ['DP-2', 'DP-3', 'HDMI-A-1']
+        self.fixture.layer = True
+        self.paths = {}
+        for name, colour in zip(self.names, ['blue', 'green', 'red']):
+            self.fixture.png(colour)
+            self.paths[name] = str(self.fixture.path)
+        self.fixture.path = 'color:#241738'
+        power = self.fixture.policy('power-saver', 'balanced')
+        def command(*args):
+            if args == ('umbriel', 'layers'):
+                return '\n'.join(f'background {service} {name} yes'
+                                 for name in self.names
+                                 for service in ['noctalia-wallpaper', 'orbit-wallpaper-engine']
+                                 if service == 'noctalia-wallpaper' or self.fixture.active)
+            if args[2] == 'wallpaper-get' and len(args) == 4:
+                return self.paths[args[-1]]
+            self.assertNotEqual(args[2], 'config-set')
+            return self.fixture.run_command(*args)
+        self.g['run'] = command
+        return power
+
+    def test_multi_toggle(self):
+        self.multi_setup()
+        self.fixture.mode('toggle')
+        self.g['watcher_start']()
+        self.assertFalse(self.fixture.active)
+        self.fixture.mode('toggle')
+        self.assertTrue(self.fixture.active and self.fixture.layer)
+        self.assertFalse(self.g['static_record'].exists())
+
+    def test_multi_power(self):
+        power = self.multi_setup()
+        power()
+        self.assertTrue(self.g['auto_static']())
+        power()
+        self.assertTrue(self.fixture.active and self.fixture.layer)
+        self.assertFalse(self.g['static_record'].exists())
+
+    def test_multi_changed(self):
+        power = self.multi_setup()
+        power()
+        self.paths['DP-3'] = self.paths['DP-2']
+        self.assertRaises(RuntimeError, power)
+        self.assertFalse(self.fixture.active)
+
+    def test_multi_invalid(self):
+        self.multi_setup()
+        self.paths['DP-3'] = 'color:#241738'
+        self.assertRaises(RuntimeError, self.fixture.mode, 'toggle')
+        self.assertTrue(self.fixture.active)
+        self.assertFalse(self.g['static_record'].exists())
+
     def setUp(self):
         fixture = animation_fixture()('test_roundtrip')
         with patch.dict(os.environ, XDG_CONFIG_HOME=''):
