@@ -100,12 +100,7 @@ cleanup fails, have an administrator inspect the named files, revoke the
 dedicated sudoers rule first and validate with visudo -c. Never clear a shared
 policy directory. Reverting a Git commit does not uninstall a live integration.
 
-## Evidence and limits
-
-Static and live manual policy changes worked. The installed template and policy
-matched once. Confirm two automatic palette changes, logout/login and removal
-before wider deployment. Offline tests substitute a temporary policy directory
-and current UID. They exercise neither sudoers nor the browser.
+## References
 
 [Noctalia templates](https://docs.noctalia.dev/noctalia/v5.8.0/theming/templates/) ·
 [Chromium policy definition](https://chromium.googlesource.com/chromium/src/+/main/components/policy/resources/templates/policy_definitions/Miscellaneous/BrowserThemeColor.yaml) ·

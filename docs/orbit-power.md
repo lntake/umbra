@@ -1,14 +1,11 @@
 # Optional Orbit power profiles
 
-For the single-output portable login trial only. Umbriel 1.1.0 owns the
-session target. Noctalia 5.8.0 [hooks](https://docs.noctalia.dev/noctalia/v5.8.0/automation/hooks/)
-reported both internal and external power profile changes in a live probe.
-Orbit v0.2.0 API v1 supplies renderer controls. No equivalent native profile
-policy was identified. Keep power-profiles-daemon 0.30 in charge of profiles.
-Use powerprofilesctl get after acquiring the existing lock and at login.
-No new service or polling. Do not combine with the legacy watcher.
+If you enabled power integration in the fresh installer, the hook is already installed. Power saver pauses animation. Balanced and performance resume it unless you paused it manually.
 
-## Trial
+## Manual setup for a single display
+
+Use power-profiles-daemon and the [portable login setup](orbit-portable.md). Do not combine this with the legacy watcher.
+
 Start with working portable login, a verified persistent Orbit PNG and no
 pending edits. Record the original profile and wallpaper. Check that the
 effective hooks.power_profile_changed list is empty after removing any test
@@ -52,21 +49,4 @@ If still automatically paused and animation is wanted, use
 python -B orbit/portal.py animation on before reverting the code. Keep
 manual static records. Never delete static.json to force recovery.
 
-## Live power verification — 2026-12-20
-
-Verified on single-display Arch Linux with Noctalia 5.8.0,
-Umbriel 1.1.0, Orbit v0.2.0, power-profiles-daemon 0.30,
-UPower 1.91.6 and systemd 262.2.
-
-- Native and externally initiated profile events verified.
-- Automatic suspension stops the renderer and preserves the snapshot.
-- Automatic restoration retains the configured 30 FPS and shader.
-- Manual static mode survives all three power profiles.
-- Power-saver cold boot preserves static mode without renderer startup.
-- Balanced profile restores animation after cold boot.
-- Charger removal and reconnection preserved the renderer invocation.
-- Balanced suspend and resume preserved the renderer invocation.
-- All 49 Orbit and Helium regression tests passed.
-
-Further testing remains for multiple displays, rapid live profile
-changes and profile changes occurring during suspend.
+Power profile changes during suspend and on multiple displays have limited testing.

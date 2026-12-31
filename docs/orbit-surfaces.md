@@ -4,38 +4,7 @@ Optional integration for a working portable login and snapshot sync setup on
 Arch. No installer changes. Keep the workstation watcher and multi-output
 systems on their existing policy. Keep automatic greeter sync off.
 
-## Decision and evidence
-
-On Umbriel 1.1.0, Orbit v0.2.0 and Noctalia 5.8.0 both request background.
-The compositor showed both mapped. Relative ordering is unsafe to assume.
-Orbit's Noctalia widget launches settings through Hyprland. The official
-mpvpaper service uses runtime external ownership, requiring a plugin.
-Noctalia wallpaper.cpp also tears down a disabled monitor surface. Use that
-native override while keeping global wallpaper enabled. The native lock
-uses the connector image when the dedicated path is empty. Greeter staging
-checks the global switch. See the [wallpaper settings](https://docs.noctalia.dev/noctalia/v5.8.0/desktop/wallpaper/)
-and [greeter sync](https://docs.noctalia.dev/greeter/sync/).
-
-## Single-panel results (20 December 2026)
-
-Three saver-to-balanced round trips stopped and restarted Orbit. Each
-settled state had exactly one mapped background. Manual static mode
-retained a byte-identical recovery record across the same profile changes.
-A controlled service stop exposed the native wallpaper without creating
-a static record. Starting the service again reclaimed the surface through
-snapshot sync. Changing configured FPS from 30 to 60 and back preserved
-the shader. Balanced suspend retained the renderer invocation.
-
-Fresh login and reboot both reached `Orbit login ready` and completed
-snapshot sync. An early Noctalia IPC error recovered on retry. Check the
-journal for completion even when systemd has already reported startup.
-The lock screen followed wallpaper changes with its dedicated path cleared.
-One manual Greeter 1.7.3 sync produced two PNGs identical to the validated
-source. Back up the greeter directory before syncing and compare both
-installed files afterwards. A later snapshot does not update the greeter.
-
-These checks cover settled states on one panel. Transition smoothness,
-abrupt crashes, a hung renderer and output changes need separate testing.
+Keep global wallpaper support enabled for greeter sync. The monitor override lets Orbit draw the background while Noctalia keeps the image available for the lock screen. See [wallpaper settings](https://docs.noctalia.dev/noctalia/v5.8.0/desktop/wallpaper/) and [greeter sync](https://docs.noctalia.dev/greeter/sync/).
 
 ## Mapping and recovery
 

@@ -1,4 +1,4 @@
-# Additional Wayland sessions for v0.3.0 testing
+# Try Umbra alongside your desktop
 
 Run `bash install.sh --plan` as your normal user. On an existing desktop, check that it says `alongside`. Never use the fresh route here. The plan previews a new Standard profile without installing anything. Run `bash install.sh` from your original desktop.
 
@@ -46,23 +46,23 @@ The uninstaller checks the session manifest and registration files. It saves a m
 
 For a fresh installation, follow the [fresh Arch recovery instructions](fresh-install.md) instead. File rollback leaves installed packages in place.
 
-## Testing
+## Troubleshoot login
 
-Run python -IB test_session_route.py and python -IB tests/test_session_integration.py for offline regressions. Real login, hotplug, power transitions, fresh Arch and removal after use remain hardware checks.
+Run `bash install.sh --verify ID` from the active Umbra session, replacing `ID` with the printed session ID. This shows the startup checks normally hidden at login. Older launchers can print successful checks on the way in.
 
-## Phase 1 consolidated workstation trial
+If login stops during validation, run `umbriel config validate -c ~/.local/share/ID-session/config/umbriel/config.toml` from your original desktop. Replace `ID` in the path too. Fix any errors in that private profile before trying again.
+
+## Shortcuts and appearance
 
 Umbriel 1.1 owns window focus and workspace actions. Both config files are checked to retain zoom and avoid conflicts. Super+wheel focuses left/right, Super+Shift+wheel changes workspace and Super+Ctrl+wheel zooms when bound. Custom conflicts may use Alt variants printed by the installer. Noctalia 5.8 uses dock.reserve_space=false. Test Super+D with tiled windows and check lockscreen wallpaper by locking after a shader change.
 
-The workstation trial uses the verified Noctalia template approach for private terminal and border colours. The built-in Umbriel template normally targets shared XDG configuration. The profile uses a private optional include instead. Super+Enter passes a private config to a recognized Alacritty or Kitty command. Unrecognized commands remain unchanged. Other application launch routes can still use the host palette. Luciole colour integration remains pending because its native target is also shared. Orbit snapshot sync needs python-pillow. After changing shader allow up to a minute for the initial snapshot.
+This session uses Noctalia templates for terminal and border colours. The built-in Umbriel template normally targets shared XDG configuration. The profile uses a private optional include instead. Super+Enter passes a private config to a recognized Alacritty or Kitty command. Unrecognized commands remain unchanged. Other application launch routes can still use the host palette. Luciole colour integration remains pending because its native target is also shared. Orbit snapshot sync needs python-pillow. After changing shader allow up to a minute for the initial snapshot.
 
 Helium is optional only with the existing local browser wrapper, browser hook and Chromium policy. The policy is machine-wide. A transient service restores the previous colour at normal logout if no other colour replaced ours. A crash can leave the policy changed. Inspect status after returning to the original desktop. Uninstallation refuses to discard pending recovery data and prints the recovery command. Avoid simultaneous graphical logins.
 
 LocalSend Plus requires the original active plugin, matching controller source and an installed controller. Its network listener is opt-in. The profile requests hidden visibility and automatic acceptance off. Verify daemon flags and test an actual LAN transfer separately. No app data or controller credentials are imported from the original session. Umbriel Settings uses a private helper environment and the upstream gui-config-path selection.
 
 Orbit v0.2.0's standalone settings frontend manages the shared service. Super+Ctrl+W launches the installed upstream settings app with the private control service, configuration and catalogue. With three or more shaders Super+Ctrl+Alt+W toggles membership while keeping two in rotation. All eligible shaders participate initially. Use --orbit ID list, --orbit ID use PS3_Home.frag or --orbit ID favorite. Super+Alt+Left/Right cycles the rotation and Super+Alt+W picks randomly. No package is installed by these controls.
-
-Review sources: https://docs.noctalia.dev/noctalia/v5.8.0/dock/ and https://docs.noctalia.dev/noctalia/v5.8.0/theming/templates/ plus https://noctalia.dev/plugins/community/localsend-plus and https://noctalia.dev/plugins/community/umbriel-settings and https://github.com/CleanShirtUK/orbit-wallpaper-engine . Offline tests use mocked IPC and native validation. Hardware checks remain necessary.
 
 ## Shared greeter
 

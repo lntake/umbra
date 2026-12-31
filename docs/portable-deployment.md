@@ -1,4 +1,4 @@
-# Portable configuration trial
+# Portable configuration and rollback
 
 Use an ordinary user in an isolated Arch VM after the [stock session](arch-desktop.md)
 works. Requires Python 3.11+, Git, Umbriel and Noctalia. Use a clean public checkout.

@@ -51,13 +51,13 @@ panels after download. Repeating the identical guided desktop.py deployment
 preserves the backup pointer. This does not make the entire package and
 greeter installer repeatable. A guided static profile omits the Orbit include.
 
-## Guided desktop trial on UmbraLab
+## Choose your desktop
 
 Choose Minimal for the base shell. Recommended and Personal add native bar and dock settings, dark wallpaper colours, and Noctalia templates for the terminal, Luciole and Umbriel. Personal preselects Alacritty and Personal shortcuts. Both presets offer US (default) or Swedish independently. Keyboard layout applies to Umbriel only. The greeter keeps the system layout. Choose Firefox, Chromium, Helium when available, or no browser. Personal defaults to Helium when its desktop entry is installed or `pacman -Si cachyos/helium-browser-bin` succeeds. Otherwise the default is Firefox. The installer uses the existing package transaction and never adds repositories or builds AUR packages. Helium shortcuts use GIO to launch the same desktop entry selected for MIME associations and dock pins. Selecting Helium defaults [system-wide colour sync](helium.md) to Enable. Choose Skip to leave browser policy and sudoers untouched. Verify both shortcuts and `xdg-mime query default x-scheme-handler/https`. To switch back, install Firefox and set it as the default in desktop settings, then update both shortcut bindings and the dock. The installer asks xdg-mime to register the browser. OCR is available with Personal shortcuts. No private files or automatic login are included. See [optional community widgets](community.md).
 
-Select static to keep Noctalia wallpaper handling. Animated mode clones Orbit v0.2.0 at the reviewed commit and uses its standalone installer without starting a renderer over SSH. See docs/orbit-fresh.md for dependencies, version and recovery. The guided installer uses the native single-output surface hook or [horizontal wave rows](orbit-fresh.md) on multiple displays. Greeter sync checks each enabled display and preserves the global wallpaper on multi-monitor setups. Noctalia keeps its wallpaper until the existing sync service can validate the first snapshot. The user login unit starts with Umbriel. Power mode adds the Noctalia profile hook and power-profiles-daemon. No battery thresholds are set. Only wave.frag is bundled, so only settings, animation and FPS controls are installed. No extra shaders are fetched.
+Select static to keep Noctalia wallpaper handling. Animated mode clones Orbit v0.2.0 at the reviewed commit and uses its standalone installer without starting a renderer over SSH. See docs/orbit-fresh.md for dependencies, version and recovery. The guided installer uses the native single-output surface hook or [horizontal wave rows](orbit-fresh.md) on multiple displays. Greeter sync checks each enabled display and preserves the global wallpaper on multi-monitor setups. Noctalia keeps its wallpaper until the existing sync service can validate the first snapshot. The user login unit starts with Umbriel. Power mode adds the Noctalia profile hook and power-profiles-daemon. No battery thresholds are set. All six Orbit shortcuts are installed when you select Orbit. Only `wave.frag` is bundled. [Shader rotation](orbit-fresh.md#wallpaper-shortcuts) needs a second installed favourite.
 
-Keep this checkout in place. The VM trial is for a fresh account only. The desktop.py rollback command covers staged desktop files only. It cannot undo package upgrades, browser associations, Orbit files, systemd links or greeter changes. Restore the original snapshot before repeating a partially completed installation. Never run this on a working desktop.
+Keep this checkout in place. The desktop.py rollback command covers staged desktop files only. It cannot undo package upgrades, browser associations, Orbit files, systemd links or greeter changes. Restore the original snapshot before repeating a partially completed installation. Never run this on a working desktop.
 
 After signing in, check the selected terminal, browser and keyboard layout. Check the user journal for umbra-orbit-login.service and umbra-orbit-sync.service. Confirm one active background, a persistent PNG, and successful static/animated switching. A VirtIO GPU node does not guarantee acceleration. A powered desktop VM may lack power profiles. Never infer successful animation from a running service alone.
 
@@ -91,7 +91,7 @@ Umbra leaves SSH setup to the administrator. It offers no server or SSH Launcher
 
 ## Appearance authorization and recovery
 
-Noctalia 5.8 owns automatic sync. Umbriel only starts the session. Greeter 1.7.3 and Polkit 128 on UmbraLab passed checks for the active desktop, SSH and an unrelated program. The installer checks the packaged action ID, helper path and --sync argument before using the upstream command. It stops on an unknown prior state. Failed installation attempts remove only a newly requested grant. One-time mode preserves any pre-existing authorization.
+Noctalia 5.8 owns automatic sync. Umbriel only starts the session. The installer checks the packaged action ID, helper path and --sync argument before using the upstream command. It stops on an unknown prior state. Failed installation attempts remove only a newly requested grant. One-time mode preserves any pre-existing authorization.
 
 To return to prompted sync, run the following as the desktop user. This does not reset the last applied appearance.
 
@@ -102,7 +102,7 @@ To also stop future sync requests, turn off Auto-Sync Greeter in Noctalia's Lock
 
 ## First-login checks
 
-Umbriel 1.1 session readiness can precede a successful Noctalia 5.8 wallpaper read. The UmbraLab journal showed an initial temporary read error on Virtual-1 followed by successful event-driven syncs. Retry only transient wallpaper queries up to three times. Writes and permanent errors still fail immediately. Check the login unit after reboot as a later path event can succeed independently.
+Umbriel 1.1 session readiness can precede a successful Noctalia 5.8 wallpaper read. The login helper retries transient wallpaper queries up to three times. Writes and permanent errors still fail immediately. Check the login unit after reboot as a later path event can succeed independently.
 
 Arch lists python-gobject as optional for power-profiles-daemon. The selected power integration uses powerprofilesctl and therefore requires that binding. Verify with powerprofilesctl get without changing the selected profile.
 

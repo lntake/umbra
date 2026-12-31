@@ -2,7 +2,7 @@
 
 My take on a Wayland desktop for Arch Linux, built around [Noctalia](https://noctalia.dev/), [Umbriel](https://github.com/noctalia-dev/umbriel) and [Luciole](https://github.com/noctalia-dev/luciole).
 
-[Installation](#installation) · [Guides](#guides) · [Credits](#credits) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [Guides](#guides) · [Credits](#credits)
 
 <!-- Desktop showcase goes here. -->
 

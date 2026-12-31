@@ -1,5 +1,30 @@
 # Orbit on fresh installations
 
+## Wallpaper shortcuts
+
+On a fresh installation with Orbit enabled, open settings with **Super + Ctrl + W**. Install a second favourite such as `PS3_Home.frag` alongside the bundled `wave.frag`. Close settings after applying your changes.
+
+| Shortcut | Action |
+| --- | --- |
+| Super + Alt + Left / Right | Previous or next favourite |
+| Super + Alt + W | Pick another favourite at random |
+| Super + Alt + A | Pause or resume animation |
+| Super + Ctrl + Alt + A | Switch between 30 and 60 FPS |
+
+If nothing changes, run `python3 -IB ~/.local/libexec/umbra-orbit/portal.py list` and check for at least two entries marked `+`. The portal reads `orbit/favorites.txt` from the checkout. Resume animation and finish any pending edits before switching.
+
+For a paused wallpaper or failed FPS change, run these checks from the checkout.
+
+```sh
+python3 -IB orbit/portal.py animation status
+python3 -IB orbit/portal.py fps status
+systemctl --user status orbit-wallpaper-engine.service
+```
+
+Check `~/.local/state/umbra-orbit/` for the saved static state and FPS records. Resolve pending edits before retrying. Use `python3 -IB orbit/portal.py animation on` to resume. Keep the saved state for recovery.
+
+For an additional session, use the [alongside controls](session-integration.md) instead.
+
 ## Guided multi-monitor setup
 
 Select animated wallpaper in the fresh installer. The installer uses its existing
@@ -163,7 +188,7 @@ Require readiness ready and one active surface. Then run once from the checkout.
 Confirm global wallpaper remains enabled with only Orbit mapped and a
 readable persistent PNG before continuing. Stop on any
 failure. Do not activate the historical watcher or repeat the link steps in
-the [earlier sync trial](orbit-portable.md). After the surface test, verify
+the [manual snapshot setup](orbit-portable.md). After the surface test, verify
 login in this VM before enabling it for later sessions.
 
     systemctl --user start umbra-orbit-login.service

@@ -1,21 +1,16 @@
 # Hardware capture
 
-## Unreleased · v0.3.0 development
-
-Added an optional read-only Linux inventory command. Requires Python 3.11+
+This optional command reads the Linux hardware inventory. Requires Python 3.11+
 with tomllib and readable procfs and sysfs. No package changes, shortcuts,
 services, host repository or root privileges required.
 
 From the Umbra checkout run
 
 ```fish
-python -B tests/test_capture_hardware.py
 python -B scripts/capture_hardware.py
 ```
 
-Expect seven passing tests and a version 1 TOML snapshot on stdout. Tested
-with Python 3.12.16 on a Debian container and synthetic Linux fixtures.
-Linux capture verified on a physical desktop. Laptop verification is pending.
+The command prints a version 1 TOML snapshot to stdout.
 
 Check CPU, distribution, usable memory, each DRM driver and connected
 connectors against the machine. Keep observations private. The reader selects
