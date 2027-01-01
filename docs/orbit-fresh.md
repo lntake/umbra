@@ -1,5 +1,18 @@
 # Orbit on fresh installations
 
+## Snapshot storage
+
+Orbit updates one PNG per connector in its cache. Umbra gives each new image
+a distinct path so Noctalia refreshes the wallpaper. After a confirmed change,
+Umbra normally keeps the current and previous image per connector under
+`~/.local/state/umbra-orbit/`. Identical images reuse the same path.
+
+Only verified `orbit-live-*.png` files for changed connectors are eligible for
+cleanup. The default wallpaper, files referenced in Noctalia's settings, older
+`orbit-<hash>.png` files and disconnected connectors are preserved. Cleanup
+can be deferred if settings are unavailable or the session changes. There is
+no hard size cap. Check total usage with `bash install.sh --doctor`.
+
 ## Wallpaper shortcuts
 
 On a fresh installation with Orbit enabled, open settings with **Super + Ctrl + W**. Install a second favourite such as `PS3_Home.frag` alongside the bundled `wave.frag`. Close settings after applying your changes.

@@ -304,7 +304,8 @@ def wallpaper(*connector):
     path = Path(run('noctalia', 'msg', 'wallpaper-get', *connector))
     require(path.parent == state and not path.is_symlink(), 'Expected Umbra snapshot')
     digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-    require(path.name == f'orbit-{digest}.png', 'Snapshot hash mismatch')
+    require(re.fullmatch(r'orbit-(?:live-[0-9a-f]{16}-)?'+digest+r'\.png', path.name),
+            'Snapshot hash mismatch')
     with Image.open(path, formats=['PNG']) as png:
         png.load()
         require(png.convert('RGB').getbbox() and png.convert('RGBA').getchannel('A').getbbox(),
@@ -537,11 +538,34 @@ def portable_snapshot(connector):
         require(png.convert('RGB').getbbox() and
                 png.convert('RGBA').getchannel('A').getbbox(),
                 f'Empty or transparent snapshot for {connector}')
-    return store_snapshot(data)
+    return data
 
 
-def store_snapshot(data):
-    target = state / ('orbit-' + hashlib.sha256(data).hexdigest()[:16] + '.png')
+def live_prefix(connector):
+    return 'orbit-live-' + hashlib.sha256(connector.encode()).hexdigest()[:16] + '-'
+
+
+def prune_snapshots(targets, previous):
+    # A disconnected monitor can still have an explicit assignment in settings.toml.
+    root = os.getenv('NOCTALIA_STATE_HOME') or os.getenv('XDG_STATE_HOME') or home/'.local/state'
+    settings = (Path(root)/'noctalia/settings.toml').read_text()
+    if 'wallpaper' not in tomllib.loads(settings) or state.resolve() != state:
+        return
+    keep = set(targets.values()) | set(previous.values())
+    keep.add(Path(run('noctalia', 'msg', 'wallpaper-get')))
+    for name in previous:
+        prefix = live_prefix(name)
+        for path in state.glob(prefix+'*.png'):
+            if path in keep or path.name in settings or path.is_symlink() or not path.is_file():
+                continue
+            digest = path.stem[len(prefix):]
+            if (re.fullmatch('[0-9a-f]{16}', digest) and path.stat().st_uid == os.getuid()
+                    and hashlib.sha256(path.read_bytes()).hexdigest()[:16] == digest):
+                path.unlink()
+
+
+def store_snapshot(data, prefix='orbit-'):
+    target = state / (prefix + hashlib.sha256(data).hexdigest()[:16] + '.png')
     if target.exists() or target.is_symlink():
         require(not target.is_symlink() and target.is_file() and target.read_bytes() == data,
                 f'Unexpected existing snapshot: {target}')
@@ -772,7 +796,7 @@ def sync_portable():
         # Validate all enabled outputs before modifying any Noctalia settings.
         # Missing or temporarily invalid images leave the existing wallpaper alone.
         try:
-            targets = {name: portable_snapshot(name) for name in names}
+            images = {name: portable_snapshot(name) for name in names}
         except (OSError, RuntimeError) as error:
             print(f'Portable sync skipped: {error}', file=sys.stderr)
             return
@@ -780,7 +804,10 @@ def sync_portable():
                 or portable_outputs() != names):
             return
 
-        for name, target in targets.items():
+        previous = {}
+        targets = {}
+        for name, data in images.items():
+            target = targets[name] = store_snapshot(data, live_prefix(name))
             current = run('noctalia', 'msg', 'wallpaper-get', name)
             if len(names) == 1:
                 # Match legacy static mode and establish the default palette.
@@ -793,6 +820,7 @@ def sync_portable():
                 if current == str(target):
                     continue
                 args = ('wallpaper-set', name, str(target))
+            previous[name] = Path(current)
             run('noctalia', 'msg', *args)
             require(run('noctalia', 'msg', 'wallpaper-get', name) == str(target),
                     f'Wallpaper assignment not confirmed for {name}')
@@ -805,13 +833,16 @@ def sync_portable():
             if not owned_surface() and renderer_id() == before and portable_ready():
                 take_surface()
 
+        try:
+            if previous and renderer_id() == before and portable_outputs() == names:
+                prune_snapshots(targets, previous)
+        except (OSError, ValueError, RuntimeError, sp.SubprocessError) as error:
+            print(f'Snapshot cleanup skipped: {error}', file=sys.stderr)
+
     try:
         request_greeter(targets=targets, invocation=before)
     except Exception as error:
         print(f'Greeter sync unconfirmed: {error}', file=sys.stderr)
-
-    # No pruning during the trial: Noctalia or a disconnected monitor
-    # may still reference an older persistent snapshot.
 
 
 def watch():

@@ -31,6 +31,12 @@ class PortableSync(unittest.TestCase):
         self.sets = []
         self.cache = home / '.cache/orbit-wallpaper-engine'
         self.cache.mkdir(parents=True)
+        env = patch.dict(os.environ, NOCTALIA_STATE_HOME=str(home/'state'))
+        env.start()
+        self.addCleanup(env.stop)
+        self.settings = home/'state/noctalia/settings.toml'
+        self.settings.parent.mkdir(parents=True)
+        self.settings.write_text('[wallpaper.default]\npath = "original"')
         self.png('eDP-1', 'blue')
 
     def png(self, name, color):
@@ -61,6 +67,85 @@ class PortableSync(unittest.TestCase):
         else:
             self.wallpapers[args[3]] = args[4]
         return 'ok'
+
+    def test_rotation_and_reconnect(self):
+        self.names = ['DP-2', 'DP-3', 'HDMI-A-1']
+        for frame in range(12):
+            old = dict(self.wallpapers)
+            for name in self.names:
+                self.png(name, (frame+1, 50, 90, 255))
+            self.sync()
+            for name in self.names:
+                self.assertEqual(self.g['wallpaper'](name), self.wallpapers[name])
+                if old:
+                    self.assertTrue(Path(old[name]).exists())
+        self.assertEqual(len(self.live()), 6)
+        disconnected = Path(self.wallpapers[self.names.pop()])
+        for color in ('red', 'green', 'blue'):
+            self.png('DP-2', color)
+            self.sync()
+        self.assertTrue(disconnected.exists())
+        self.names.append('HDMI-A-1')
+        self.sync()
+        self.assertEqual(self.g['wallpaper']('HDMI-A-1'), str(disconnected))
+        self.assertEqual(len(self.live()), 6)
+
+    def test_protect_default_and_saved_monitor(self):
+        self.sync()
+        first = Path(self.default)
+        self.names.append('DP-2')
+        self.png('DP-2', 'red')
+        self.png('eDP-1', 'red')
+        self.sync()
+        saved = Path(self.wallpapers['eDP-1'])
+        self.settings.write_text('[wallpaper.monitors.DP-9]\npath = '+json.dumps(str(saved)))
+        for color in ('green', 'yellow', 'purple'):
+            self.png('eDP-1', color)
+            self.sync()
+        self.assertTrue(first.exists())
+        self.assertTrue(saved.exists())
+
+    def test_preserve_unmanaged_files(self):
+        self.sync()
+        first = Path(self.default)
+        first.write_bytes(b'edited')
+        link = first.with_name(self.g['live_prefix']('eDP-1')+'a'*16+'.png')
+        link.symlink_to(first)
+        old = self.g['store_snapshot'](b'legacy')
+        for color in ('red', 'green', 'yellow'):
+            self.png('eDP-1', color)
+            self.sync()
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(first.read_bytes(), b'edited')
+        self.assertEqual(old.read_bytes(), b'legacy')
+
+    def test_missing_settings_or_failed_assignment_preserves_history(self):
+        self.sync()
+        self.settings.unlink()
+        for color in ('red', 'green'):
+            self.png('eDP-1', color)
+            self.sync()
+        self.assertEqual(len(self.live()), 3)
+        self.settings.write_text('[wallpaper.default]\npath = "original"')
+        self.png('eDP-1', 'yellow')
+        def reject(*args):
+            if args[2] == 'wallpaper-set':
+                raise RuntimeError('failed')
+            return self.run_command(*args)
+        self.g['run'] = reject
+        with self.assertRaises(RuntimeError):
+            self.sync()
+        self.assertEqual(len(self.live()), 4)
+
+    def test_cleanup_probe_failure_still_requests_greeter(self):
+        with patch.dict(self.g, prune_snapshots=unittest.mock.Mock(side_effect=OSError),
+                        request_greeter=unittest.mock.Mock()):
+            self.sync()
+            self.g['request_greeter'].assert_called_once()
+            self.assertTrue(Path(self.default).exists())
+
+    def live(self):
+        return list(self.g['state'].glob('orbit-live-*.png'))
 
     def test_roundtrip_dedup_and_replace(self):
         self.sync()
