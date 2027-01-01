@@ -218,9 +218,6 @@ def fallback(d,target):
 
 def retrofit():
     ensure(not present(drop),'Log out of Umbra and run from KDE.')
-    if present(lock):
-        guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
     ensure(P.resolve()==P and P.stat().st_uid==os.getuid() and not present(P/'orbit'),'Existing Orbit or unexpected profile')
     manifest=P/'manifest.json'
     m=json.loads(manifest.read_text())
@@ -285,6 +282,7 @@ def inventory(d):
     files={}
     for p in d.rglob('*'):
         ensure(not p.is_symlink(),'Unexpected link')
+        ensure(p.is_file() or p.is_dir(), 'Unexpected special file')
         if p.is_file() and p!=d/'manifest.json':files[str(p.relative_to(d))]=digest(p.read_bytes())
     return files
 LAUNCH=(R/'session-launch.sh').read_text()
@@ -384,9 +382,6 @@ def uninstall():
     ensure(P.is_dir() and not P.is_symlink() and marker.is_file() and not marker.is_symlink(),'No owned session manifest. Nothing removed.')
     rec=json.loads(marker.read_text())
     ensure(rec['rev']==REV and 'config/umbriel/config.toml' in rec['files'],'Foreign session preserved')
-    if present(lock):
-        guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
     ensure(str(P) not in ctl('show','umbriel.service','-p','ExecStart','--value') or ctl('show','umbriel.service','-p','ActiveState','--value') in ('inactive','failed'),'Umbra active. Log out first')
     ensure(not present(drop),'Runtime selector still present. Log into another desktop before removing.')
     for p,b in artifacts().items():
@@ -447,6 +442,20 @@ def choose_plugins():
         if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off. Review firewall rules and avoid untrusted networks.'):selected.append('send')
     return selected
 
+def guard_session():
+    # Create the same lock as the launcher even before the first login.
+    guard = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        import stat
+        info = os.fstat(guard)
+        ensure(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid(), 'Unexpected session lock')
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        os.close(guard)
+        raise
+    return guard
+
+
 def main():
     global keyboard_layout,preset,selected,animated,inherit,extras,browser_sync,greeter_sync
     os.umask(0o077)
@@ -458,6 +467,8 @@ def main():
         ensure(rt.is_dir() and rt.stat().st_uid==os.getuid(),'Run inside your local desktop session')
         fd=os.open(rt,os.O_DIRECTORY)
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if mode in ('install', 'uninstall') or (mode == 'orbit' and args[2:] == ['install']):
+        guard = guard_session()  # Hold through registration, rollback or removal until process exit.
     if mode in ('plan','install'):
         ensure(len(args)==1,'Unexpected installation arguments')
         title,slug=runpy.run_path(str(R/'session_slots.py'))['slots'](H)
@@ -469,9 +480,6 @@ def main():
             sp.run(['/usr/bin/bash',R/'session-deps.sh','plan','standard'],check=True)
             return
         ensure(not present(drop),'Install from original Umbriel or another non-Umbra session')
-        if present(lock):
-            guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-            fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
         sp.run([sys.executable,'-IB',R/'test_session_route.py'],check=True)
         inherit=choose_settings()
         if not inherit or not (U/'config.toml').is_file():

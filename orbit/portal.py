@@ -510,17 +510,21 @@ def legacy_image():
     return home/'.cache/orbit-wallpaper-engine'/(connector+'.png')
 
 def sync_image():
-    data=legacy_image().read_bytes()
+    source = legacy_image()
+    require(not source.is_symlink() and source.is_file(), 'Expected regular Orbit snapshot')
+    data = source.read_bytes()
     require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data)>25000,'Orbit snapshot missing or likely black')
-    target=state/('orbit-'+hashlib.sha256(data).hexdigest()[:16]+'.png')
-    if not target.exists():
-        temp=target.with_suffix('.tmp')
-        temp.write_bytes(data)
-        os.replace(temp,target)
+    target = store_snapshot(data)
     target.touch()
     print(run('noctalia','msg','wallpaper-set',target),flush=True)
-    for p in sorted(state.glob('orbit-*.png'),key=lambda p:p.stat().st_mtime_ns,reverse=True)[6:]:
-        if p!=target: p.unlink(missing_ok=True)
+    snapshots = [p for p in state.glob('orbit-*.png')
+                 if re.fullmatch(r'orbit-[0-9a-f]{16}[.]png', p.name)
+                 and not p.is_symlink() and p.is_file() and p != target]
+    for path in sorted(snapshots, key=lambda p:p.stat().st_mtime_ns, reverse=True)[5:]:
+        if hashlib.sha256(path.read_bytes()).hexdigest()[:16] == path.stem[6:]:
+            path.unlink(missing_ok=True)
+
+
 def portable_outputs():
     """Use connector names, never focus, for snapshot selection."""
     outputs = json.loads(run('umbriel', 'outputs', '--json'))
@@ -553,6 +557,10 @@ def portable_snapshot(connector):
         require(png.convert('RGB').getbbox() and
                 png.convert('RGBA').getchannel('A').getbbox(),
                 f'Empty or transparent snapshot for {connector}')
+    return store_snapshot(data)
+
+
+def store_snapshot(data):
     target = state / ('orbit-' + hashlib.sha256(data).hexdigest()[:16] + '.png')
     if target.exists() or target.is_symlink():
         require(not target.is_symlink() and target.is_file() and target.read_bytes() == data,

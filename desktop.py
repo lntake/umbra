@@ -43,8 +43,13 @@ def copy(src,dst):
     dst.parent.mkdir(parents=True,exist_ok=True)
     require(not dst.is_symlink() and (not dst.exists() or dst.is_file()),f"Check {dst}")
     with tempfile.NamedTemporaryFile(dir=dst.parent,delete=False) as t:
-        t.write(src.read_bytes())
-    os.replace(t.name,dst)
+        try:
+            t.write(src.read_bytes())
+            t.flush()
+            os.fsync(t.fileno())
+            os.replace(t.name, dst)
+        finally:
+            Path(t.name).unlink(missing_ok=True)
 def validate(source=None):
     source = source or root
     for f in files:
@@ -202,6 +207,16 @@ def portable(action, profile, preset, guided=None):
         if action == "deploy":
             install(stage, [*selected, main_file], portable_mode=True)
 
+def check_backup_state():
+    require(not state.is_symlink(), "Review backup directory link")
+    if state.exists():
+        info = state.stat()
+        require(state.is_dir() and info.st_uid == os.getuid() and not info.st_mode & 0o022,
+                "Backup directory must be owned by you and not writable by others")
+    latest = state/"latest"
+    require(not latest.is_symlink() and (not latest.exists() or latest.is_file()),
+            "Invalid backup pointer")
+
 def install(source, names, portable_mode=False):
     managed = {}
     for f in names:
@@ -219,11 +234,15 @@ def install(source, names, portable_mode=False):
     if not managed:
         print("Unchanged. No backup needed.")
         return
-    state.mkdir(parents=True,exist_ok=True)
+    check_backup_state()
+    state.mkdir(mode=0o700,parents=True,exist_ok=True)
     backup = Path(tempfile.mkdtemp(dir=state))
     for f, exists in managed.items():
         if exists:
             copy(cfg/f, backup/f)
+    originals = {f: hashlib.sha256((backup/f).read_bytes()).hexdigest()
+                 for f, exists in managed.items() if exists}
+    (backup/"originals.json").write_text(json.dumps(originals))
     (backup/"manifest.json").write_text(json.dumps(managed, indent=2))
     # Distinguish later user edits from an interrupted installation.
     deployed = {f: hashlib.sha256((source/f).read_bytes()).hexdigest() for f in managed}
@@ -261,13 +280,15 @@ def install(source, names, portable_mode=False):
         raise
 
 def rollback():
+    check_backup_state()
     name = (state/"latest").read_text().strip()
     require(re.fullmatch(r"tmp[a-zA-Z0-9_-]+", name), "Invalid backup name")
     backup = state/name
     require(not backup.is_symlink() and (backup/"commit").is_file(), "No backup")
     manifest = backup/"manifest.json"
     hashes = backup/"deployed.json"
-    for metadata in (manifest, hashes):
+    originals = backup/"originals.json"
+    for metadata in (manifest, hashes, originals):
         require(not metadata.is_symlink() and (not metadata.exists() or metadata.is_file()),
                 f"Invalid backup metadata {metadata}")
     require(manifest.is_file() or not hashes.exists(), "Missing backup manifest")
@@ -283,13 +304,22 @@ def rollback():
         print("Legacy backup. Restoring saved files only.")
         managed = {f: True for f in [*base_files, "noctalia/90-launcher.toml"]
                    if (backup/f).is_file()}
+    expected = None
+    if originals.is_file():
+        expected = json.loads(originals.read_text())
+        require(isinstance(expected, dict) and expected.keys() == {f for f in managed if managed[f]},
+                "Invalid original file list")
     for f, exists in managed.items():
         dest = safe_destination(f)
         require(not dest.is_symlink() and dest.resolve() != root/f, f"Review {dest}")
         saved = backup/f
         require(type(exists) is bool and not saved.is_symlink()
-                and not saved.parent.is_symlink() and saved.is_file() == exists,
+                and all(not (backup/part).is_symlink() for part in Path(f).parents)
+                and (saved.is_file() if exists else not saved.exists()),
                 f"Invalid backup entry {f}")
+        if exists and expected is not None:
+            require(hashlib.sha256(saved.read_bytes()).hexdigest() == expected[f],
+                    f"Backup contents changed for {f}. No files restored.")
         if dest.exists():
             content = dest.read_bytes()
             require((deployed is not None and hashlib.sha256(content).hexdigest() == deployed[f])

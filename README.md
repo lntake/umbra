@@ -110,6 +110,17 @@ Once **Umbriel Keybinds** is ready, I’d start there. Press **Super + Ctrl + K*
 
 You don’t have to memorise 120 shortcuts to get going. [These are the ones I’d learn first.](docs/first-shortcuts.md)
 
+### Troubleshooting
+
+Run `bash install.sh --doctor` from the checkout for the normal desktop.
+For an additional session, supply its ID, for example `bash install.sh --doctor umbra-2`.
+
+This checks the selected configuration with Umbriel and Noctalia, lists package versions
+and shows service states for the current login. Run it inside the affected session.
+Inactive services can be normal with static wallpaper or power saving. An unavailable
+service manager means runtime health is unknown. A failed check returns exit code 1.
+The command makes no repairs and needs no sudo. Review local paths before sharing output.
+
 ## Guides
 
 Want to make your apps transparent for a bit more cohesion and style? [I’ve put together guides for a few of them.](docs/apps/README.md)

@@ -5,11 +5,12 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 # Keep the guided fresh path behind desktop detection, including from SSH.
 source ./desktop-route.sh
 case ${1-install} in
+    --doctor) shift; exec python3 -ISB ./doctor.py "$@" ;;
     --status|--uninstall|--verify|--orbit)
         exec python -IB ./session.py "$@" ;;
     install|--plan)
         if (( $# > 1 )); then echo 'Use bash install.sh or bash install.sh --plan alone.' >&2; exit 2; fi ;;
-    *) echo 'Usage: bash install.sh [--plan|--status ID|--uninstall ID|--verify [ID]|--orbit ID ACTION]' >&2; exit 2 ;;
+    *) echo 'Usage: bash install.sh [--doctor [ID]|--plan|--status ID|--uninstall ID|--verify [ID]|--orbit ID ACTION]' >&2; exit 2 ;;
 esac
 route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
 echo "Umbra installation route: $route"
@@ -91,7 +92,13 @@ trap 'exit 130' INT TERM HUP
     die 'Run from a fresh Arch checkout as your regular user.'
 [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || die 'Leave the desktop before installing.'
 [[ -t 0 ]] || die 'Run interactively from a text console or SSH.'
-for cmd in sudo pacman systemctl loginctl git; do command -v "$cmd" >/dev/null || die "Missing $cmd"; done
+for cmd in sudo pacman systemctl loginctl git flock; do command -v "$cmd" >/dev/null || die "Missing $cmd"; done
+# Share the per-user lock used by session.py and session_update.py.
+runtime=/run/user/$UID
+[[ -d $runtime && ! -L $runtime && -O $runtime ]] || die 'A user login session is required.'
+exec {installer_fd}<"$runtime"
+flock -n "$installer_fd" || die 'Another Umbra operation is running.'
+[[ $(desktop_route) == fresh ]] || die 'Desktop state changed. Run --plan again.'
 changes=$(git status --porcelain)
 [[ -z $changes ]] || die 'Use a clean checkout before installation.'
 [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" && ${XDG_DATA_HOME:-$HOME/.local/share} == "$HOME/.local/share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" ]] || die 'This trial uses standard XDG directories.'
