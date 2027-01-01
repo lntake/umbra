@@ -114,10 +114,11 @@ COMMUNITY = 'https://github.com/noctalia-dev/community-plugins.git'
 RECOMMENDED = ('settings','keys')
 
 def compatible_plugin(root,ident,widget):
-    if not (root/'plugin.toml').is_file():
-        return False
-    need(root.resolve()==root and all(not x.is_symlink() and (x.is_file() or x.is_dir()) for x in root.rglob('*')),'Review plugin links')
     try:
+        if not (root/'plugin.toml').is_file():
+            return False
+        need(root.resolve()==root and all(not x.is_symlink() and (x.is_file() or x.is_dir())
+                                         for x in root.rglob('*')), 'Review plugin links')
         meta=tomllib.loads((root/'plugin.toml').read_text())
         if meta.get('id')!=ident or not any(w.get('id')==widget for w in meta.get('widget',[])):
             return False
@@ -142,11 +143,24 @@ def compatible_plugin(root,ident,widget):
             if 'ignoring plugin' in result.stderr+result.stdout:
                 print('Noctalia ignored',ident)
                 return False
-    except (ValueError,TypeError,KeyError,AttributeError,sp.SubprocessError) as err:
+    except (OSError,RuntimeError,ValueError,TypeError,KeyError,AttributeError,sp.SubprocessError) as err:
         print('Plugin compatibility check failed:',ident,err)
         return False
     print('Using',ident,meta.get('version','unknown version'))
     return True
+
+def copy_plugin(root, target):
+    # Publish only complete copies and never dereference a link added during copy.
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            stage = Path(tmp)/'plugin'
+            shutil.copytree(root, stage, symlinks=True)
+            need(not any(p.is_symlink() for p in stage.rglob('*')), 'Unexpected plugin link')
+            stage.rename(target)
+    except (OSError, RuntimeError) as err:
+        print('WARNING: Skipping plugin', root.name, err)
+
 
 def fetch_recommended(dest,missing):
     """Check out only the requested directories, as the desktop user."""
@@ -165,12 +179,12 @@ def fetch_recommended(dest,missing):
         for name,(ident,widget) in missing.items():
             try:
                 git('checkout','-q','FETCH_HEAD','--',name)
-            except sp.SubprocessError as err:
+            except (OSError, sp.SubprocessError) as err:
                 print('WARNING: Cannot fetch',name,err)
                 continue
             root=Path(tmp)/name
             if compatible_plugin(root,ident,widget):
-                shutil.copytree(root,dest/name)
+                copy_plugin(root, dest/name)
 
 def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
     cfg=cu/'config.toml'
@@ -204,12 +218,16 @@ def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
         root=roots[0]
         if k=='send':
             api=runpy.run_path(str(Path(__file__).with_name('first_login.py')))
-            if api['digest'](root/'controller')!=api['controller_hash']:
+            try:
+                trusted = api['digest'](root/'controller') == api['controller_hash']
+            except (OSError, SystemExit):
+                trusted = False
+            if not trusted:
                 print('Skipped LocalSend Plus: unknown controller source');continue
             paths=[Path(shutil.which('localsend-controller') or '/nonexistent'),H/'.cargo/bin/localsend-controller',H/'.local/bin/localsend-controller']
             if not any(x.is_file() and os.access(x,os.X_OK) for x in paths):
                 print('Skipped LocalSend Plus: existing controller required');continue
-        shutil.copytree(root,dest/name)
+        copy_plugin(root, dest/name)
     if missing:
         fetch_recommended(dest,missing)
     for k in selected:
@@ -221,7 +239,7 @@ def shell(cn,cu,d,g,selected,inherit,power,greeter_sync=False):
     if 'settings' in keys:
         try:
             isolate_settings(dest/'umbriel-settings',d)
-        except (RuntimeError,SyntaxError,ValueError,IndexError) as err:
+        except (OSError,RuntimeError,SyntaxError,ValueError,IndexError) as err:
             print('WARNING: Cannot isolate Settings. Skipping it to protect the host profile:',err)
             keys.remove('settings')
             shutil.rmtree(dest/'umbriel-settings')
@@ -278,6 +296,7 @@ enabled = '''+json.dumps([g['PLUGINS'][k] for k in keys])+'\n'
     sp.run(['noctalia','config','validate',cn],env=env,check=True,timeout=25)
     merged=export(env)
     need(all(get(merged,k)==v for k,v in changes.items()),'Noctalia did not accept all appearance settings')
+    return keys
 
 def isolate_settings(root,d):
     # Scope only the copied helper. Noctalia and launched applications retain their XDG roots.

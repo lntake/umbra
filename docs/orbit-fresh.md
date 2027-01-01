@@ -101,7 +101,7 @@ Run these blocks in **Bash** from the public Umbra checkout as the desktop
 user. Verify the [packaged session](arch-desktop.md) first. Check out the
 upstream release into a new directory and review install.sh before running it.
 
-    sudo pacman -Syu --needed base-devel pkgconf wayland mesa libglvnd libpng quickshell python-pillow
+    sudo pacman -Syu --needed gcc make pkgconf wayland mesa libglvnd libpng quickshell python-pillow
     git clone --branch v0.2.0 --depth 1 https://github.com/CleanShirtUK/orbit-wallpaper-engine.git "$HOME/orbit-v0.2.0"
     git -C "$HOME/orbit-v0.2.0" rev-parse HEAD
 

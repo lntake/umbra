@@ -23,7 +23,9 @@ class Guided(unittest.TestCase):
                 cwd=root,env=env,check=True)
         self.assertEqual(tomllib.loads((home/'cfg/umbriel/config.toml').read_text())['layout']['mode'],'dwindle')
         self.assertEqual(len(list((home/'state/umbra-backups').glob('tmp*'))),1)
-        if existing != 'kitty/kitty.conf':
+        if preset == 'personal' and existing != 'kitty/kitty.conf':
+            self.assertFalse((home/'cfg/kitty/kitty.conf').exists())
+        elif existing != 'kitty/kitty.conf':
             self.assertIn('fastfetch;', (home/'cfg/kitty/kitty.conf').read_text())
         return home/'cfg'
     def test_invalid_shell_stops_before_writes(self):

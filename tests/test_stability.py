@@ -1,3 +1,4 @@
+import json
 """Offline regression tests. No host configuration or services required."""
 import contextlib
 import fcntl
@@ -156,8 +157,16 @@ class Stability(unittest.TestCase):
             base = self.home/'.local/share/umbra-2-session'
             base.mkdir(parents=True)
             (base/'manifest.json').write_text('{"slot":"umbra-2"}')
+            self.assertEqual(doctor(self.home,'umbra-2',probe), 1)
             (cfg/'umbriel/outputs.toml').unlink()
             cfg.rename(base/'config')
+            files = ['config/umbriel/config.toml', 'config/noctalia/config.toml', 'session_graph.py']
+            for name in files:
+                (base/name).touch()
+            rev = runpy.run_path(str(ROOT/'session.py'))['REV']
+            (base/'manifest.json').write_text(json.dumps(dict(slot='umbra-2',rev=rev,
+                                                       files=dict.fromkeys(files,'a'*64))))
+            doctor.__globals__['registration_ok'] = lambda *a:True
             calls.clear()
             self.assertEqual(doctor(self.home,'umbra-2',probe), 0)
             self.assertFalse(any('umbra-orbit-login.service' in a for a in calls))

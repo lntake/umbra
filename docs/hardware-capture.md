@@ -32,8 +32,8 @@ Installation preferences, boot policy and application choices stay unchanged.
 
 ## Optional Umbriel capture
 
-Run inside an Umbriel session. The parser was tested with saved Umbriel
-1.1.0 output. It requires the English text format and numbered connectors.
+Run inside an Umbriel session. Capture uses `umbriel outputs --json`
+with numbered connectors and works independently of the display language.
 Run these commands from the generic checkout, substituting your private
 host directory for the example.
 
@@ -45,7 +45,7 @@ python -B scripts/capture_hardware.py --check-monitors "$host/monitors.toml" --s
 ```
 
 The first two commands only print TOML. Both request snapshot version 2
-with active_outputs from umbriel outputs. Disabled outputs are skipped.
+with active_outputs from `umbriel outputs --json`. Disabled outputs are skipped.
 Only the current mode, connector, position, transform and scale are retained.
 Raw output contains serial numbers. Never save or commit raw output.
 The checker requires matching connector sets, numeric refresh rates,

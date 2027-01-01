@@ -52,15 +52,32 @@ class Rows(unittest.TestCase):
         src.mkdir()
         (src/'renderer.c').write_text('input')
         dest=self.root/'out'
-        api=dict(REV='known',patch=lambda s:s+' corrected')
-        def make(args,cwd,**kwargs):
+        (src/'wave.frag').write_text(wave)
+        import subprocess
+        def git(*args):
+            return subprocess.check_output(['git', '-C', src, *args], text=True).strip()
+        git('init', '-q')
+        git('add', '.')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-qm', 'fixture')
+        api = rows['shared']()
+        build = api['build']
+        api['REV'] = git('rev-parse', 'HEAD')
+        (src/'renderer.c').write_text('local edit')
+        real_run = subprocess.run
+        def make(args, **kwargs):
+            if args[0] != 'make':
+                return real_run(args, **kwargs)
+            cwd = kwargs['cwd']
             self.assertEqual((cwd/'renderer.c').read_text(),'input corrected')
             (cwd/rows['name']).write_text('bin')
-        with patch.dict(rows['build'].__globals__,shared=lambda:api), patch('subprocess.check_output',return_value='known'), patch('subprocess.run',side_effect=make):
+        with patch.dict(rows['build'].__globals__,shared=lambda:api), patch.dict(
+                build.__globals__, REV=api['REV'], patch=lambda s:s+' corrected'), patch('subprocess.run',side_effect=make):
             rows['build'](src,dest)
             self.assertRaises(FileExistsError,rows['build'],src,dest)
+            api['REV'] = 'wrong'
+            self.assertRaises(RuntimeError,rows['build'],src,dest)
         self.assertEqual(dest.read_text(),'bin')
-        self.assertEqual((src/'renderer.c').read_text(),'input')
+        self.assertEqual((src/'renderer.c').read_text(),'local edit')
 
 
 class MultiGreeter(unittest.TestCase):

@@ -6,9 +6,48 @@ H=Path.home()
 def need(v,m):
     if not v:raise RuntimeError(m)
 def sha(b):return hashlib.sha256(b).hexdigest()
-def put(path,data):
-    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:f.write(data)
-    os.replace(f.name,path)
+def backup_files(backup, originals):
+    records = {}
+    for rel, data in originals.items():
+        dest = backup/rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        records[str(rel)] = sha(data)
+    (backup/'checksums.json').write_text(json.dumps({'version':1, 'files':records}))
+
+
+def replace_checked(path, old, data, attempted):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        tmp = Path(out.name)
+        try:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+            need(path.resolve()==path and (not os.path.lexists(path) if old is None else
+                 path.is_file() and path.read_bytes()==old), 'Concurrent edit preserved: '+str(path))
+            attempted[path] = (tmp.stat(), data, old)
+            if old is None:
+                os.link(tmp, path)
+            else:
+                tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def undo_files(attempted):
+    for path, (info, written, original) in reversed(attempted.items()):
+        if not os.path.lexists(path):
+            continue
+        if (path.resolve()!=path or not os.path.samestat(info,path.lstat())
+                or path.read_bytes()!=written):
+            print('Preserving changed file:', path, file=sys.stderr)
+            continue
+        if original is None:
+            path.unlink()
+        else:
+            replace_checked(path, written, original, {})
+
+
 def shortcut(raw,worker):
     target='spawn /usr/bin/python -IB '+str(worker)+' settings # Orbit settings'
     keys=tomllib.loads(raw)['keybinds']
@@ -37,6 +76,11 @@ def update(p,settings):
         need(f.is_file() and f.resolve()==f,'Check '+str(f))
         if f!=m:need(sha(f.read_bytes())==rec['files'][str(f.relative_to(p))],'Edited file preserved: '+str(f))
     need(not (browser.parent/'restore.json').exists(),'Browser restoration still pending. Leave the session normally first.')
+    originals = {f.relative_to(p): f.read_bytes() for f in checkfiles}
+    need(json.loads(originals[m.relative_to(p)]) == rec, 'Manifest changed')
+    for f in checkfiles:
+        if f != m:
+            need(sha(originals[f.relative_to(p)]) == rec['files'][str(f.relative_to(p))], 'Changed file')
     patch={b:shortcut(b.read_text(),w),w:(R/'orbit/session_orbit.py').read_bytes()}
     if browser.exists():
         api=runpy.run_path(str(R/'session_browser.py'))
@@ -58,7 +102,8 @@ def update(p,settings):
     need('tray' in end,'Check custom tray widget location')
     backup=Path(tempfile.mkdtemp(dir=p.parent,prefix='umbra-before-native-'))
     print('Private backup:',backup)
-    for f in checkfiles:shutil.copyfile(f,backup/f.name)
+    backup_files(backup,originals)
+    attempted = {}
     try:
         worker=runpy.run_path(str(R/'orbit/session_orbit.py'))
         need(worker['prepare_native'](d,H),'Install the original Orbit settings files before updating')
@@ -80,18 +125,17 @@ def update(p,settings):
                     rec['files'][str(new_file.relative_to(p))]=sha(new_file.read_bytes())
         patch[target]=a['render'](changes).encode()
         for f,data in patch.items():
-            put(f,data)
+            replace_checked(f, originals.get(f.relative_to(p)), data, attempted)
             rec['files'][str(f.relative_to(p))]=sha(data)
         sp.run(['umbriel','config','validate','-c',c/'config.toml'],check=True,timeout=20)
         sp.run(['noctalia','config','validate',n],env=env,check=True,timeout=30)
         after=a['export'](env)
         for k,v in changes.items():need(a['get'](after,k)==v,'Higher priority setting: '+k)
-        put(m,json.dumps(rec).encode())
+        replace_checked(m, originals[m.relative_to(p)], json.dumps(rec).encode(), attempted)
     except BaseException:
-        for f in checkfiles:put(f,(backup/f.name).read_bytes())
-        target.unlink(missing_ok=True)
+        undo_files(attempted)
         for f in created:
-            if f.is_dir():shutil.rmtree(f)
+            if f.is_dir() and not f.is_symlink():f.rename(backup/('partial-'+f.name))
         raise
     print('PASS native configuration validation. Select the same desktop at login.')
 def main():

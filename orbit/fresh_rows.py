@@ -2,7 +2,6 @@
 import os
 from pathlib import Path
 import runpy
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,14 +25,8 @@ def build(source, destination):
     if rev != api['REV']:
         raise RuntimeError('Unexpected Orbit revision')
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
-        folder = Path(tmp)
-        for f in source.iterdir():
-            if f.name == 'Makefile' or f.suffix in ('.c', '.h'):
-                shutil.copyfile(f, folder / f.name)
-        renderer = folder / 'renderer.c'
-        renderer.write_text(api['patch'](renderer.read_text()))
-        subprocess.run(['make', name], cwd=folder, check=True, timeout=120)
-        os.link(folder / name, destination)
+        binary = api['build'](Path(tmp), source)
+        os.link(binary, destination)
 
 
 def plan(api, env, config, data):

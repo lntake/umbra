@@ -8,23 +8,6 @@ cfg=Path(os.getenv('XDG_CONFIG_HOME') or home/'.config')
 legacy_dir=home/'.local/libexec/umbra-legacy-orbit'
 ctl=home/'.local/bin/orbit-wallpaper-control'
 unit='orbit-wallpaper-engine.service'
-def browser_paths(home):
-    # Reuse the installed colour writer and its matching local refresh hook.
-    missing=Path('/nonexistent/disabled-browser-hook')
-    suffix='-theme-set-browser-policy'
-    writers=[x for x in Path('/usr/bin').glob('*'+suffix) if x.is_file() and x.stat().st_uid==0 and not x.stat().st_mode&0o022]
-    if len(writers)!=1:return missing,missing
-    writer=writers[0]
-    prefix=writer.name[:-len(suffix)]
-    if not re.fullmatch('[a-zA-Z0-9_-]+',prefix):return missing,missing
-    script=home/'.local/libexec/umbra/helium-browser'
-    if script.is_file():return writer,script
-    # Keep the existing external refresh hook working during migration.
-    script=home/'Projects'/(prefix+'-cachyos')/'config'/prefix/'hooks/theme-set.d/helium-browser'
-    return writer,script
-wrapper,hook=browser_paths(home)
-
-policy=Path('/etc/chromium/policies/managed/color.json')
 color=cfg/'noctalia/umbra-accent.hex'
 state=home/'.local/state/umbra-orbit'
 state.mkdir(parents=True,exist_ok=True)
@@ -59,23 +42,20 @@ def lock(name, *, wait=False):
     return f
 def session():
     return 'umbriel' in os.getenv('XDG_CURRENT_DESKTOP','').lower().split(':')
-def rgb(s):
-    s=s.strip().lower().removeprefix('#')
-    require(re.fullmatch('[a-f0-9]{6}',s),'Expected six-digit RGB')
-    return s
-def existing():
-    return rgb(json.loads(policy.read_text())['BrowserThemeColor'])
 def helium(restore=False):
     if not restore and not session(): return
+    import runpy
+    browser = runpy.run_path(str(repo/'session_browser.py'))
+    existing = browser['current']
     with lock('browser.lock'):
         old=state/'original.hex'
         current=existing()
-        value=rgb((old if restore else color).read_text())
+        value=browser["rgb"]((old if restore else color).read_text())
         if not old.exists(): old.write_text(current)
         if current==value: return
-        run(wrapper,value)
+        run(browser['writer'],value)
         require(existing()==value,'Check Helium policy helper')
-        run('bash',hook)
+        run('/usr/bin/bash',browser['refresh_hook'])
 import random, tempfile
 def api(*args):
     p=sp.run([ctl,*args],text=True,capture_output=True,timeout=120)

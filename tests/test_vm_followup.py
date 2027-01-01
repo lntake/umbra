@@ -1,3 +1,4 @@
+import json
 """VM regressions using local sockets and simulated graphics metadata."""
 import io
 import os
@@ -103,11 +104,17 @@ class Graphics(unittest.TestCase):
             base = Path(tmp)/'.local/share/umbra-2-session'
             for folder in ['config/noctalia','config/umbriel','orbit']:
                 (base/folder).mkdir(parents=True)
-            (base/'manifest.json').write_text('{"slot":"umbra-2"}')
             (base/'config/umbriel/config.toml').touch()
             (base/'orbit/session_orbit.py').touch()
+            files = ['config/umbriel/config.toml', 'config/noctalia/config.toml', 'session_graph.py']
+            for name in files:
+                (base/name).touch()
+            rev = runpy.run_path(str(ROOT/'session.py'))['REV']
+            (base/'manifest.json').write_text(json.dumps(dict(slot='umbra-2',rev=rev,
+                                                       files=dict.fromkeys(files,'a'*64))))
+            doctor.__globals__['registration_ok'] = lambda *a:True
             def probe(*args):
-                return 'failed' if 'umbra-2-session-orbit.service' in args else ''
+                return 'failed' if 'umbra-2-session-orbit.service' in args else 'inactive'
             self.assertEqual(doctor(Path(tmp),'umbra-2',probe),1)
             (base/'orbit/session_orbit.py').unlink()
             self.assertEqual(doctor(Path(tmp),'umbra-2',probe),0)

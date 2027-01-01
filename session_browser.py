@@ -1,4 +1,4 @@
-import os,sys,subprocess as sp, tempfile,json,re,tomllib,time,hashlib,shutil
+import os,sys,subprocess as sp,json,re,time
 from pathlib import Path
 H=Path.home()
 P=Path(__file__).resolve().parents[1]
@@ -39,7 +39,7 @@ def browser_paths(home):
     # Keep the existing external refresh hook working during migration.
     script=home/'Projects'/(prefix+'-cachyos')/'config'/prefix/'hooks/theme-set.d/helium-browser'
     return writer,script
-W,K=browser_paths(H)
+writer,refresh_hook=browser_paths(H)
 J=Path('/etc/chromium/policies/managed/color.json')
 
 UNIT=P.name+'-browser-accent.service'
@@ -49,9 +49,9 @@ def rgb(x):
     return v
 def current():return rgb(json.loads(J.read_text())['BrowserThemeColor'])
 def change(v):
-    sp.run([W,rgb(v)],check=True,timeout=6,stdin=sp.DEVNULL)
+    sp.run([writer,rgb(v)],check=True,timeout=6,stdin=sp.DEVNULL)
     check(current()==v,'Policy update not confirmed')
-    try:sp.run(['/usr/bin/bash',K],timeout=5,check=True,stdin=sp.DEVNULL)
+    try:sp.run(['/usr/bin/bash',refresh_hook],timeout=5,check=True,stdin=sp.DEVNULL)
     except Exception as e:print('Browser refresh hook:',e,flush=True)
 def sync(undo=False):
     with (R/'lock').open('a') as f:
@@ -117,7 +117,7 @@ def fragment():
 def available():
     try:
         current()
-        return W.is_file() and W.stat().st_uid==0 and not W.stat().st_mode&0o022 and K.is_file() and J.is_file()
+        return writer.is_file() and writer.stat().st_uid==0 and not writer.stat().st_mode&0o022 and refresh_hook.is_file() and J.is_file()
     except Exception:return False
 
 if __name__=='__main__':

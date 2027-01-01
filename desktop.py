@@ -1,5 +1,5 @@
-import argparse, hashlib
-import os, sys, json, shutil, tempfile, subprocess as sp, tomllib, re
+import argparse, hashlib, fcntl
+import os, sys, json, tempfile, subprocess as sp, tomllib, re
 from pathlib import Path
 root = Path(__file__).resolve().parent
 invocation_dir = Path.cwd()
@@ -39,15 +39,30 @@ def render(outputs):
     data = '\n'.join(lines)
     tomllib.loads(data)
     return data
-def copy(src,dst):
+def fingerprint(path):
+    require(not path.is_symlink() and (not path.exists() or path.is_file()), f"Review {path}")
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def copy(src, dst, *, expected=..., digest=None, publishing=None):
     dst.parent.mkdir(parents=True,exist_ok=True)
     require(not dst.is_symlink() and (not dst.exists() or dst.is_file()),f"Check {dst}")
     with tempfile.NamedTemporaryFile(dir=dst.parent,delete=False) as t:
         try:
-            t.write(src.read_bytes())
+            data = src.read_bytes()
+            require(digest is None or hashlib.sha256(data).hexdigest() == digest,
+                    f"Source changed during copy: {src}")
+            t.write(data)
             t.flush()
             os.fsync(t.fileno())
-            os.replace(t.name, dst)
+            if publishing is not None:
+                publishing[dst] = os.fstat(t.fileno())
+            if expected is not ...:
+                require(fingerprint(dst) == expected, f"Concurrent edit at {dst}")
+            if expected is None:
+                os.link(t.name, dst)  # Atomic no-replace for newly created files.
+            else:
+                os.replace(t.name, dst)
         finally:
             Path(t.name).unlink(missing_ok=True)
 def validate(source=None):
@@ -141,6 +156,8 @@ def portable(action, profile, preset, guided=None):
     if action == "deploy":
         current = safe_destination(main_file)
         require(not current.is_symlink(), f"Review {current}")
+        before = {name: fingerprint(safe_destination(name)) for name in
+                  ([main_file, layout_file] if profile is not None else [main_file])}
         if current.exists() and guided is None:
             previous = next((k for k, v in configs.items() if current.read_bytes() == v.encode()), None)
             require(previous, f"Preserve customized {current}. Review migration separately.")
@@ -163,7 +180,7 @@ def portable(action, profile, preset, guided=None):
                 return action == "validate" or not (
                     (cfg/name).parent.is_symlink() or
                     any(p.exists() or p.is_symlink() for p in paths))
-            if available(kitty_file):
+            if preset == "standard" and available(kitty_file):
                 selected[kitty_file] = checkout(kitty_file)
             if preset == "personal" and available(terminal_file, cfg/"alacritty.toml",
                     Path.home()/".alacritty.toml", Path.home()/".config"/terminal_file,
@@ -205,7 +222,7 @@ def portable(action, profile, preset, guided=None):
             sp.run(["noctalia", "config", "validate", stage/"noctalia"], check=True)
         native_validate(stage)
         if action == "deploy":
-            install(stage, [*selected, main_file], portable_mode=True)
+            install(stage, [*selected, main_file], portable_mode=True, baseline=before)
 
 def check_backup_state():
     require(not state.is_symlink(), "Review backup directory link")
@@ -217,8 +234,9 @@ def check_backup_state():
     require(not latest.is_symlink() and (not latest.exists() or latest.is_file()),
             "Invalid backup pointer")
 
-def install(source, names, portable_mode=False):
+def install(source, names, portable_mode=False, baseline=None):
     managed = {}
+    originals = {}
     for f in names:
         dest = safe_destination(f)
         if dest.is_symlink():
@@ -226,24 +244,27 @@ def install(source, names, portable_mode=False):
             print("Keeping existing link", dest)
             continue
         require(dest.resolve() != root/f, "Configuration points at checkout")
-        if portable_mode and dest.exists():
-            if dest.read_bytes() == (source/f).read_bytes():
+        original = fingerprint(dest)
+        if baseline and f in baseline:
+            require(original == baseline[f], f"Concurrent edit during validation at {dest}")
+        if portable_mode and original is not None:
+            if original == fingerprint(source/f):
                 continue
             require(f in (main_file, layout_file), f"Preserve customized {dest}. Review migration separately.")
-        managed[f] = dest.exists()
+        managed[f] = original is not None
+        if original is not None:
+            originals[f] = original
     if not managed:
         print("Unchanged. No backup needed.")
         return
     check_backup_state()
     state.mkdir(mode=0o700,parents=True,exist_ok=True)
-    backup = Path(tempfile.mkdtemp(dir=state))
+    backup = Path(tempfile.mkdtemp(prefix="tmp-v2-", dir=state))
     for f, exists in managed.items():
         if exists:
-            copy(cfg/f, backup/f)
-    originals = {f: hashlib.sha256((backup/f).read_bytes()).hexdigest()
-                 for f, exists in managed.items() if exists}
+            copy(cfg/f, backup/f, digest=originals[f])
     (backup/"originals.json").write_text(json.dumps(originals))
-    (backup/"manifest.json").write_text(json.dumps(managed, indent=2))
+    (backup/"manifest.json").write_text(json.dumps({"version": 2, "files": managed}, indent=2))
     # Distinguish later user edits from an interrupted installation.
     deployed = {f: hashlib.sha256((source/f).read_bytes()).hexdigest() for f in managed}
     (backup/"deployed.json").write_text(json.dumps(deployed))
@@ -254,22 +275,26 @@ def install(source, names, portable_mode=False):
     pointer.write_text(backup.name)
     os.replace(pointer, state/"latest")
     print("Backup", backup)
-    written = []
+    publishing = {}
     try:
         for f in managed:
-            copy(source/f, cfg/f)
-            written.append(f)
+            dest = safe_destination(f)
+            copy(source/f, dest, expected=originals.get(f), digest=deployed[f], publishing=publishing)
         print(run("umbriel","config","validate"))
     except (Exception, SystemExit, KeyboardInterrupt):
-        # Do not undo concurrently edited files or touch unwritten entries.
-        for f in reversed(written):
+        # A signal can arrive between publication and return from copy().
+        conflicts = []
+        for path, staged in reversed(publishing.items()):
+            f = path.relative_to(cfg).as_posix()
             dest = safe_destination(f)
-            require(not dest.is_symlink() and dest.read_bytes() == (source/f).read_bytes(),
-                    f"Concurrent edit at {dest}. Review {backup}")
-            if managed[f]:
-                copy(backup/f, dest)
-            else:
-                dest.unlink()
+            current = fingerprint(dest)
+            if current == originals.get(f):
+                continue
+            if current != deployed[f] or not os.path.samestat(staged, dest.lstat()):
+                conflicts.append(f)
+                continue
+            restore_file(backup, f, managed[f], current, originals.get(f))
+        require(not conflicts, f"Concurrent edits preserved: {conflicts}. Review {backup}")
         if latest.read_text() == backup.name:
             if previous is None:
                 latest.unlink()
@@ -278,6 +303,15 @@ def install(source, names, portable_mode=False):
                 os.replace(pointer, latest)
         print("Reverted deployment writes", file=sys.stderr)
         raise
+
+def restore_file(backup, name, existed, current, original):
+    dest = safe_destination(name)
+    if existed:
+        copy(backup/name, dest, expected=current, digest=original)
+    elif current is not None:
+        require(fingerprint(dest) == current, f"Concurrent edit at {dest}")
+        dest.unlink()
+
 
 def rollback():
     check_backup_state()
@@ -291,10 +325,18 @@ def rollback():
     for metadata in (manifest, hashes, originals):
         require(not metadata.is_symlink() and (not metadata.exists() or metadata.is_file()),
                 f"Invalid backup metadata {metadata}")
-    require(manifest.is_file() or not hashes.exists(), "Missing backup manifest")
+    versioned = name.startswith("tmp-v2-")
+    require(manifest.is_file() or not (versioned or hashes.exists() or originals.exists()),
+            "Missing backup manifest")
     deployed = None
     if manifest.is_file():
         managed = json.loads(manifest.read_text())
+        if versioned or isinstance(managed, dict) and "version" in managed:
+            require(isinstance(managed, dict) and managed.get("version") == 2
+                    and hashes.is_file() and originals.is_file(), "Incomplete or unknown backup version")
+            managed = managed.get("files")
+        else:
+            print("Legacy backup. Original checksums may be unavailable.")
         require(isinstance(managed, dict) and managed, "Invalid manifest")
         if hashes.is_file():
             deployed = json.loads(hashes.read_text())
@@ -309,6 +351,11 @@ def rollback():
         expected = json.loads(originals.read_text())
         require(isinstance(expected, dict) and expected.keys() == {f for f in managed if managed[f]},
                 "Invalid original file list")
+    for values in (deployed, expected):
+        if values is not None:
+            require(all(isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x)
+                        for x in values.values()), "Invalid backup checksum")
+    restore = {}
     for f, exists in managed.items():
         dest = safe_destination(f)
         require(not dest.is_symlink() and dest.resolve() != root/f, f"Review {dest}")
@@ -317,19 +364,17 @@ def rollback():
                 and all(not (backup/part).is_symlink() for part in Path(f).parents)
                 and (saved.is_file() if exists else not saved.exists()),
                 f"Invalid backup entry {f}")
+        original = fingerprint(saved)
         if exists and expected is not None:
-            require(hashlib.sha256(saved.read_bytes()).hexdigest() == expected[f],
-                    f"Backup contents changed for {f}. No files restored.")
-        if dest.exists():
-            content = dest.read_bytes()
-            require((deployed is not None and hashlib.sha256(content).hexdigest() == deployed[f])
-                    or (exists and content == saved.read_bytes()),
-                    f"Preserve later edit at {dest}. Move it aside before retrying rollback.")
-    for f, exists in managed.items():
-        if exists:
-            copy(backup/f, cfg/f)
-        else:
-            (cfg/f).unlink(missing_ok=True)
+            require(original == expected[f], f"Backup contents changed for {f}. No files restored.")
+        current = fingerprint(dest)
+        if current == original:
+            continue
+        require(current is None or (deployed is not None and current == deployed[f]),
+                f"Preserve later edit at {dest}. Move it aside before retrying rollback.")
+        restore[f] = (exists, current, original)
+    for f, values in restore.items():
+        restore_file(backup, f, *values)
     print("Restored", backup)
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -344,6 +389,14 @@ if __name__ == "__main__":
     commands.add_parser("rollback")
     commands.add_parser("capture", help="legacy Plasma capture into the checkout")
     args = parser.parse_args()
+    if args.command in ("deploy", "rollback"):
+        # Keep this separate from the enclosing installer's runtime-directory lock.
+        # Do not create state before config validation succeeds.
+        lock = os.open(Path.home(), os.O_DIRECTORY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.error("Another deployment or recovery is running")
     if args.command == "capture":
         data = render(json.loads(run("kscreen-doctor", "-j"))["outputs"])
         print(data)

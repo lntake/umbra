@@ -88,9 +88,10 @@ class Tests(unittest.TestCase):
                     f.write('[include.optional]\nfiles=["extra.toml"]\n')
                 (u/'extra.toml').write_text('[general]\nautostart=["private-command"]')
                 previous.extend((f,f.read_bytes()) for f in u.iterdir())
-            def register(p,b):
+            def register(p,b,published):
                 if fail and p==s['D']:raise OSError('injected')
                 p.write_bytes(b)
+                published[p] = p.stat()
             s['register']=register
             def build(root):
                 (root/'wave.frag').write_text('upstream')

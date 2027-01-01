@@ -90,7 +90,7 @@ class Layout(unittest.TestCase):
         hashes.unlink()
         dest = self.cfg/self.output
         dest.write_text("later edit")
-        with self.assertRaisesRegex(SystemExit, "Preserve later edit"):
+        with self.assertRaisesRegex(SystemExit, "Incomplete or unknown backup version"):
             self.invoke("rollback")
         self.assertEqual(dest.read_text(), "later edit")
         self.assertTrue((self.cfg/"umbriel/config.toml").exists())

@@ -1,5 +1,6 @@
 """Inspect Linux hardware and optionally create a private TOML inventory."""
 import argparse
+import math
 import os
 import subprocess
 import tempfile
@@ -96,33 +97,29 @@ def render(data):
 
 
 def parse_outputs(text):
-    """Read only allowlisted fields from Umbriel 1.1 output blocks."""
+    """Keep only monitor geometry from Umbriel's JSON response."""
     result = []
     seen = set()
-    for block in re.split(r"\n(?=\S)", text.strip()):
-        lines = block.splitlines()
-        header = re.fullmatch(r'([A-Za-z][A-Za-z0-9-]*-\d+) ".*"', lines[0]) if lines else None
-        if not header or header[1] in seen:
-            raise ValueError("Unexpected or duplicate Umbriel output header")
-        name = header[1]
-        seen.add(name)
-
-        def field(pattern):
-            matches = re.findall("^ +" + pattern + r"[ \t]*$", block, re.M)
-            if len(matches) != 1:
-                raise ValueError(f"{name} has missing or ambiguous display data")
-            return matches[0]
-
-        if field(r"Enabled: (yes|no)") == "no":
-            continue
-        x, y = field(r"Position: (-?\d+), *(-?\d+)")
-        scale = float(field(r"Scale: (\d+(?:\.\d+)?)"))
-        transform = field(r"Transform: ([a-z0-9-]+)")
-        size, hz = field(r"(\d+x\d+) @ (\d+(?:\.\d+)?) Hz \((?:preferred, )?current(?:, preferred)?\)")
-        if scale <= 0 or float(hz) <= 0:
-            raise ValueError("Invalid scale or refresh rate")
-        result.append(dict(connector=name, mode=f"{size}@{hz}", position=[int(x), int(y)],
-                           scale=scale, transform=transform))
+    try:
+        for output in json.loads(text):
+            name = output["name"]
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*-\d+", name) or name in seen:
+                raise ValueError
+            seen.add(name)
+            if output["enabled"] is False:
+                continue
+            mode, = (m for m in output["modes"] if m["current"] is True)
+            w, h, mhz = mode["width"], mode["height"], mode["refresh_mhz"]
+            x, y = output["position"]["x"], output["position"]["y"]
+            scale, transform = output["scale"], output["transform"]
+            if (output["enabled"] is not True or any(type(i) is not int for i in (w,h,mhz,x,y))
+                    or min(w,h,mhz) <= 0 or type(scale) not in (int,float)
+                    or not math.isfinite(scale) or scale <= 0 or not re.fullmatch("[a-z0-9-]+", transform)):
+                raise ValueError
+            result.append(dict(connector=name, mode=f"{w}x{h}@{mhz/1000:.3f}",
+                               position=[x,y], scale=scale, transform=transform))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("Invalid or ambiguous Umbriel output data") from None
     if not result:
         raise ValueError("No enabled Umbriel outputs found")
     return sorted(result, key=lambda row: row["connector"])
@@ -164,7 +161,7 @@ def main():
     data = capture()
     try:
         if args.umbriel or args.check_monitors:
-            raw = subprocess.check_output(["umbriel", "outputs"], timeout=5,
+            raw = subprocess.check_output(["umbriel", "outputs", "--json"], timeout=5,
                                           stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
             rows = parse_outputs(raw)
             if args.check_monitors:

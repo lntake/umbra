@@ -118,7 +118,7 @@ For an additional session, supply its ID, for example `bash install.sh --doctor 
 This checks the selected configuration with Umbriel and Noctalia, lists package versions
 and shows service states for the current login. Run it inside the affected session.
 Inactive services can be normal with static wallpaper or power saving. An unavailable
-service manager means runtime health is unknown. A failed check returns exit code 1.
+service manager leaves runtime health unverified (exit 3). Failed checks return 1.
 The command makes no repairs and needs no sudo. Review local paths before sharing output.
 
 For SSH checks, `--verify` and private `--orbit` controls can use the running desktop’s

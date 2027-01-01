@@ -111,10 +111,10 @@ import os, sys
 sys.path.insert(0, {str(self.repo)!r})
 import desktop as d
 orig = d.copy
-def stop(src, dst):
+def stop(src, dst, **kw):
     if dst == d.cfg/d.main_file:
         os._exit(77)
-    orig(src, dst)
+    orig(src, dst, **kw)
 d.copy = stop
 d.portable('deploy', None, None)
 """
@@ -156,10 +156,10 @@ import sys
 sys.path.insert(0, {str(self.repo)!r})
 import desktop as d
 orig_copy, orig_run = d.copy, d.run
-def copy(src, dst):
+def copy(src, dst, **kw):
     if dst == d.cfg/d.main_file and {fault!r} == 'copy':
         raise KeyboardInterrupt('injected')
-    orig_copy(src, dst)
+    orig_copy(src, dst, **kw)
 def run(*a, **kw):
     if a[0]=='umbriel' and not kw:
         raise RuntimeError('injected')

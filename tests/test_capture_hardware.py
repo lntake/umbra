@@ -1,5 +1,6 @@
 from pathlib import Path
 import runpy
+import json
 import tempfile
 import tomllib
 import unittest
@@ -62,20 +63,12 @@ class CaptureTests(unittest.TestCase):
 
 
 class DisplayTests(unittest.TestCase):
-    sample = """eDP-1 "PRIVATE"
-  Enabled: yes
-  Config name: "PRIVATE"
-  Make: Test  Serial: PRIVATE
-  Position: -1920,0
-  Scale: 1.250000
-  Transform: normal
-  Modes:
-    1920x1080 @ 60.000 Hz (preferred)
-    1920x1080 @ 120.000 Hz (current)
-
-DP-1 "PRIVATE"
-  Enabled: no
-"""
+    sample = json.dumps([
+        dict(name="eDP-1", enabled=True, serial="PRIVATE", description="PRIVATE",
+             position=dict(x=-1920,y=0), scale=1.25, transform="normal",
+             modes=[dict(width=1920,height=1080,refresh_mhz=60000,current=False,preferred=True),
+                    dict(width=1920,height=1080,refresh_mhz=120000,current=True,preferred=False)]),
+        dict(name="DP-1", enabled=False)])
 
     def test_current(self):
         rows = module["parse_outputs"](self.sample)
@@ -89,14 +82,20 @@ DP-1 "PRIVATE"
             module["check_layout"](rows, profile)
 
     def test_both_flags(self):
-        sample = self.sample.replace("(current)", "(preferred, current)")
-        self.assertEqual(module["parse_outputs"](sample)[0]["mode"], "1920x1080@120.000")
+        sample = json.loads(self.sample)
+        mode = sample[0]["modes"][1]
+        mode.update(preferred=True, refresh_mhz=59940)
+        self.assertEqual(module["parse_outputs"](json.dumps(sample))[0]["mode"], "1920x1080@59.940")
 
     def test_invalid(self):
-        for text in ("", self.sample * 2, self.sample.replace("current", "preferred"),
-                     self.sample.replace("preferred", "current")):
+        sample = json.loads(self.sample)
+        row = sample[0]
+        for data in ([], sample * 2, [row | dict(modes=[])], [row | dict(modes=row["modes"]*2)],
+                     [row | dict(scale=0)], [row | dict(position={"x":"PRIVATE","y":0})]):
             with self.assertRaises(ValueError):
-                module["parse_outputs"](text)
+                module["parse_outputs"](json.dumps(data))
+        with self.assertRaises(ValueError):
+            module["parse_outputs"]("")
 
     def test_exclusive(self):
         with tempfile.TemporaryDirectory() as directory:

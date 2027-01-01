@@ -1,5 +1,5 @@
 """Private session renderer. See docs/session-integration.md."""
-import os,sys,stat,hashlib,subprocess as sp,time,tempfile,signal,fcntl,re,json,shutil,tomllib
+import os,sys,hashlib,subprocess as sp,time,tempfile,signal,fcntl,re,json,shutil,tomllib
 from pathlib import Path
 H=Path.home()
 P=Path(__file__).resolve().parents[1]
@@ -57,7 +57,7 @@ def patch(text):
                 }
 """)
     return text
-def build(root):
+def find_source(root):
     for tool in ('git','make','cc'):
         need(shutil.which(tool),'Missing build tool '+tool)
     repo=None
@@ -68,6 +68,11 @@ def build(root):
         print('Fetching pinned Orbit source from GitHub into a temporary directory.',flush=True)
         repo=root/'source'
         sp.run(['git','clone','--quiet','--no-checkout','--depth=1','--branch','v0.2.0','https://github.com/CleanShirtUK/orbit-wallpaper-engine.git',repo],check=True,timeout=140,env=dict(os.environ,GIT_TERMINAL_PROMPT='0'))
+    return repo
+
+def build(root, repo=None):
+    if repo is None:
+        repo = find_source(root)
     def git(*args):
         return sp.check_output(['git','--no-replace-objects','-C',repo,*args],timeout=30)
     need(git('rev-parse',REV+'^{commit}').decode().strip()==REV,'Unexpected Orbit revision')

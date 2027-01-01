@@ -56,6 +56,13 @@ fi
 [[ $route == fresh ]] || exit 1
 stage=preflight
 target_changed=0
+src=
+cleanup_source() {
+    if [[ -n $src ]]; then
+        rm -rf -- "$src" || echo "Check temporary Orbit source at $src" >&2
+        src=
+    fi
+}
 backup=
 candidate=
 armed=0
@@ -73,6 +80,7 @@ finish() {
     local rc=$?
     (( rc )) || return 0
     set +e
+    cleanup_source
     if [[ -n $candidate ]]; then rm -f -- "$candidate"; fi
     printf 'Stopped during %s. No reboot requested.\n' "$stage" >&2
     if [[ -n $request_id && -f $request && ! -L $request ]] &&
@@ -274,9 +282,14 @@ if [[ $orbit == no ]]; then
     [[ ! -e $path && ! -L $path ]] || die "Existing greeter helper preserved at $path"
 fi
 mapfile -t packages < docs/arch-packages.txt
+# The manual package list also supports Umbriel's stock Kitty shortcut.
+terminal=kitty
 packages+=(fastfetch)
 if [[ $preset == personal ]]; then
-    packages+=(alacritty)
+    terminal=alacritty
+    for i in "${!packages[@]}"; do
+        if [[ ${packages[i]} == kitty ]]; then packages[i]=$terminal; fi
+    done
     if [[ $profile != minimal ]]; then
         packages+=(fish starship eza bat less ttf-jetbrains-mono-nerd)
     fi
@@ -310,19 +323,19 @@ if ! review_install; then
 fi
 if [[ -n $browser_package ]]; then packages+=("$browser_package"); fi
 if [[ $ocr == yes ]]; then packages+=(slurp grim tesseract tesseract-data-eng tesseract-data-swe wl-clipboard); fi
-if [[ $power == yes ]]; then packages+=(power-profiles-daemon upower python-gobject); fi
+if [[ $power == yes ]]; then packages+=(power-profiles-daemon python-gobject); fi
 if [[ $orbit == yes || ,$widgets, == *,send,* ]]; then
     stage='user service preflight'
     systemctl --user show-environment >/dev/null ||
         die 'A systemd user session is required for Orbit or LocalSend. Sign in directly or skip these options.'
 fi
 if [[ $orbit == yes ]]; then
-    packages+=(base-devel pkgconf wayland mesa libglvnd libpng quickshell python-pillow)
+    packages+=(gcc make pkgconf wayland mesa libglvnd libpng quickshell python-pillow)
     for path in "$HOME"/.local/bin/orbit-wallpaper-* "$HOME"/.config/systemd/user/{orbit-wallpaper*,umbra-orbit*} "$HOME"/.config/noctalia/9{7,8}-umbra* "$HOME/.local/libexec/umbra-orbit" "$HOME/.local/state/umbra-orbit" "$HOME/.config/orbit-wallpaper-engine" "$HOME/.local/share/orbit-wallpaper-engine" "$HOME/.cache/orbit-wallpaper-engine"; do
         [[ ! -e $path && ! -L $path ]] || die "Existing Orbit files: $path"
     done
     stage='Orbit upstream verification'
-    src=$(mktemp -d)
+    src=$(mktemp -d -t umbra-orbit.XXXXXXXX)
     GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch v0.2.0 https://github.com/CleanShirtUK/orbit-wallpaper-engine.git "$src"
     [[ $(git -C "$src" rev-parse HEAD) == dfbf5e24a42b6bf2af586b8286e2648dbb2b7420 ]] || die 'Orbit release mismatch.'
 fi
@@ -338,10 +351,9 @@ fi
 choices="$profile:$layout:$browser:$orbit:$ocr:$greeter_theme:$widgets"
 if [[ $install_keyring == yes ]]; then systemctl --user daemon-reload; fi
 if [[ $power == yes ]]; then
-    python -IB -c 'from gi.repository import Gio, GLib'
     powerprofilesctl --help >/dev/null
 fi
-for cmd in python umbriel start-umbriel noctalia luciole kitty wpctl xdg-settings; do
+for cmd in python umbriel start-umbriel noctalia luciole "$terminal" wpctl xdg-settings; do
     command -v "$cmd" >/dev/null || die "Missing $cmd after installation."
 done
 check_login
@@ -393,6 +405,7 @@ if [[ $orbit == yes ]]; then
         systemctl --user daemon-reload
         systemd-analyze --user verify orbit-wallpaper-engine.service umbra-orbit-login.service umbra-orbit-sync.service umbra-orbit-sync.path
     )
+    cleanup_source
 fi
 stage='desktop deployment'
 python -IB desktop.py deploy --preset "$preset" --guided "$choices"
