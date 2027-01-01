@@ -121,6 +121,14 @@ Inactive services can be normal with static wallpaper or power saving. An unavai
 service manager means runtime health is unknown. A failed check returns exit code 1.
 The command makes no repairs and needs no sudo. Review local paths before sharing output.
 
+For SSH checks, `--verify` and private `--orbit` controls can use the running desktop’s
+Wayland and Umbriel sockets when one Noctalia process matches the selected profile.
+Orbit installation still runs outside the active Umbra session.
+
+In our Proxmox test QXL failed to start Umbriel, then flickered with software rendering
+allowed. VirtIO-GPU worked without an override. Check `--doctor` for software rendering
+hints. A static wallpaper can reduce CPU usage in a VM.
+
 ## Guides
 
 Want to make your apps transparent for a bit more cohesion and style? [I’ve put together guides for a few of them.](docs/apps/README.md)

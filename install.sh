@@ -14,6 +14,15 @@ case ${1-install} in
 esac
 route=$(desktop_route) || { echo 'Desktop detection inconclusive. No changes.' >&2; exit 1; }
 echo "Umbra installation route: $route"
+# QXL may refuse EGL or flicker even with software rendering allowed.
+for card in /sys/class/drm/card[0-9]*; do
+    [[ ${card##*/} =~ ^card[0-9]+$ && -r $card/device/uevent ]] || continue
+    if grep -qx 'DRIVER=qxl' "$card/device/uevent"; then
+        echo 'QXL detected. Umbriel may fail to start or flicker. Prefer VirtIO-GPU in Proxmox.' >&2
+        echo 'Software rendering can make animation CPU-intensive. Consider static wallpaper.' >&2
+        break
+    fi
+done
 if [[ $(systemd-detect-virt --vm 2>/dev/null) == vmware ]]; then
     echo 'VMware detected. Noctalia Greeter may exit repeatedly or the desktop may stay black.' >&2
     echo 'Take a VM snapshot before continuing. See docs/fresh-install.md for tested configurations.' >&2

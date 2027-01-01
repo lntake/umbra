@@ -17,6 +17,19 @@ def query(*args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def renderer_advice(probe):
+    invocation = probe('/usr/bin/systemctl', '--user', 'show', '-p', 'InvocationID',
+                       '--value', 'umbriel.service')
+    if not invocation or not re.fullmatch('[a-f0-9]{32}', invocation):
+        return
+    logs = probe('/usr/bin/journalctl', '--user', '-b', '--no-pager', '-o', 'cat',
+                 '-n', '500', '_SYSTEMD_INVOCATION_ID='+invocation) or ''
+    if 'Software rendering detected' in logs and 'Failed to initialize EGL' in logs:
+        print('WARN Umbriel rejected software rendering. Check VM graphics. For QXL try VirtIO-GPU.')
+    elif re.search(r'GL renderer:.*(llvmpipe|softpipe|swrast)', logs, re.I):
+        print('INFO Software rendering detected. Consider static wallpaper to reduce CPU usage.')
+
+
 def diagnose(home, profile, probe=query):
     errors = 0
 
@@ -60,7 +73,14 @@ def diagnose(home, profile, probe=query):
         except (OSError, ValueError):
             check(False, 'Output configuration', 'Review outputs.toml syntax.')
     units = ['umbriel.service', 'xdg-desktop-portal.service']
-    if not profile:
+    renderer_advice(probe)
+    if profile:
+        if (base/'orbit/session_orbit.py').is_file():
+            units.append(base.name+'-orbit.service')
+            print('INFO Private Orbit installed. Inactive can mean static mode or another session.')
+        else:
+            print('INFO Static profile. Private Orbit not installed.')
+    else:
         units += ['umbra-orbit-login.service', 'umbra-orbit-sync.service',
                   'umbra-orbit-sync.path', 'orbit-wallpaper-engine.service']
     for unit in units + ['display-manager.service']:

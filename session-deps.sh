@@ -69,7 +69,10 @@ if [[ -z $planned ]]; then
     exit 1
 fi
 umask 022
-/usr/bin/sudo -- /usr/bin/pacman -S --needed -- "${missing[@]}"
+if ! /usr/bin/sudo -- /usr/bin/pacman -S --needed -- "${missing[@]}"; then
+    echo 'Package installation cancelled or failed. Review the output above before retrying.' >&2
+    exit 1
+fi
 if [[ " ${missing[*]} " == *' umbriel '* ]]; then
     /usr/bin/systemctl --user daemon-reload
 fi

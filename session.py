@@ -127,10 +127,15 @@ def prerequisites():
             missing.add(pkg)
     return sorted(missing)
 
+def install_requirements(*args):
+    result = sp.run(['/usr/bin/bash', R/'session-deps.sh', 'install', *args])
+    ensure(result.returncode == 0, 'Dependency step stopped. No new session registered.')
+
+
 def dependencies():
     missing=prerequisites()
     if missing:
-        sp.run(['/usr/bin/bash',R/'session-deps.sh','install','orbit',*missing],check=True)
+        install_requirements('orbit', *missing)
         ensure(not prerequisites(),'Orbit prerequisites still missing')
 
 def choose_orbit():
@@ -442,6 +447,41 @@ def choose_plugins():
         if confirm('LocalSend Plus with installed controller? Opens LAN listener, hidden with auto-accept off. Review firewall rules and avoid untrusted networks.'):selected.append('send')
     return selected
 
+def desktop_variables(environments, profile, runtime):
+    ensure(len(environments) == 1, 'Expected one Noctalia session. Run inside the selected desktop.')
+    env = environments[0]
+    for key in ('config', 'data', 'state'):
+        ensure(env.get('NOCTALIA_'+key.upper()+'_HOME') == str(profile/key), 'Private roots mismatch')
+    if runtime is None:
+        return {}
+    display = env.get('WAYLAND_DISPLAY', '')
+    ensure(re.fullmatch(r'wayland-[0-9]+', display), 'Unexpected Wayland display')
+    result = {'WAYLAND_DISPLAY': display}
+    for key, path in [('WAYLAND_DISPLAY', runtime/display),
+                      ('UMBRIEL_SOCKET', Path(env.get('UMBRIEL_SOCKET', '')))]:
+        ensure(path.parent == runtime and path.name not in ('.', '..') and not path.is_symlink()
+               and path.is_socket() and path.stat().st_uid == os.getuid(), 'Check desktop socket '+key)
+    result['UMBRIEL_SOCKET'] = env['UMBRIEL_SOCKET']
+    return result
+
+
+def connect_desktop():
+    pid = ctl('show', 'umbriel.service', '-p', 'MainPID', '--value')
+    ensure(pid.isdigit() and int(pid) > 0 and present(drop)
+           and os.fsencode(P/'config/umbriel/config.toml') in
+           (Path('/proc')/pid/'cmdline').read_bytes().split(b'\0'), 'Select the requested session')
+    environments = []
+    for proc in Path('/proc').glob('[0-9]*'):
+        try:
+            if proc.stat().st_uid == os.getuid() and (proc/'comm').read_text().strip() == 'noctalia':
+                fields = (proc/'environ').read_bytes().split(b'\0')
+                environments.append(dict(os.fsdecode(f).split('=', 1) for f in fields if b'=' in f))
+        except FileNotFoundError:
+            continue
+    runtime = rt if os.getenv('SSH_CONNECTION') else None
+    os.environ.update(desktop_variables(environments, P, runtime))
+
+
 def guard_session():
     # Create the same lock as the launcher even before the first login.
     guard = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
@@ -495,7 +535,7 @@ def main():
         extras=animated and confirm('Copy additional local shaders for cycling?')
         profile='import' if inherit and (U/'config.toml').is_file() else preset
         options=['settings'] if 'settings' in selected else []
-        sp.run(['/usr/bin/bash',R/'session-deps.sh','install',profile,*options],check=True)
+        install_requirements(profile, *options)
         print('Checking the session. Packages are kept even if registration fails.')
         install()
         print('Select',title,'at normal login. ID:',slug)
@@ -518,20 +558,12 @@ def main():
         return uninstall()
     ensure(all(registered(p,b) for p,b in artifacts().items()),'Changed registration')
     if mode=='orbit' and args[2]=='install':return retrofit()
+    if mode == 'verify' or (mode == 'orbit' and os.getenv('SSH_CONNECTION')):
+        connect_desktop()
     if mode=='verify':
         status()
-        pid=ctl('show','umbriel.service','-p','MainPID','--value')
-        ensure(present(drop) and os.fsencode(P/'config/umbriel/config.toml') in (Path('/proc')/pid/'cmdline').read_bytes().split(b'\0'),'Select the requested session')
         for u in ('umbra-orbit.service','orbit-wallpaper-engine.service','umbra-orbit-login.service','umbra-orbit-sync.path'):
             ensure(ctl('show',u,'-p','ActiveState','--value')=='inactive','Original Orbit unit active')
-        roots=[]
-        for p in Path('/proc').glob('[0-9]*'):
-            try:
-                if p.stat().st_uid==os.getuid() and (p/'comm').read_text().strip()=='noctalia':
-                    env=(p/'environ').read_bytes().split(b'\0')
-                    roots.append(all(os.fsencode('NOCTALIA_'+k.upper()+'_HOME='+str(P/k)) in env for k in ('config','data','state')))
-            except FileNotFoundError:pass
-        ensure(roots==[True],'Private roots mismatch')
         ensure((P/'session_graph.py').read_bytes()==(R/'session_graph.py').read_bytes(),'Graph copy changed')
         sp.run([sys.executable,'-ISB',P/'session_graph.py'],check=True)
         for out in json.loads(sp.check_output(['umbriel','outputs','--json'],timeout=10)):
