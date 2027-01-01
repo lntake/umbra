@@ -30,12 +30,14 @@ class Rows(unittest.TestCase):
         return rows['plan'](self.api,self.env,self.root,self.root)
 
     def test_rows(self):
-        text,env = self.plan()
-        self.assertIn('6000.0, 1440.0',text)
-        self.assertEqual(env['UMBRA_GEOMETRY_B'],'0,2880,1440,2560,1440')
-        self.assertEqual(text.count('if (all'),2)
+        env = self.plan()
+        self.assertEqual(env['UMBRA_GEOMETRY_A'],'0,2880,1440,0,1440,6000,1440')
+        self.assertEqual(env['UMBRA_GEOMETRY_B'],'0,2880,1440,2560,1440,6000,1440')
+        self.assertEqual(env['UMBRA_GEOMETRY_C'],'2560,1440,1440,2560,0,3440,1440')
+        self.env['ORBIT_WALLPAPER_SHADER']='PS3_Home.frag'
+        self.assertEqual(self.plan(), env)
         self.g['C']=(6000,1440,3440,1440)
-        self.assertEqual(self.plan()[0].count('9440.0, 1440.0'),3)
+        self.assertTrue(all(v.endswith(',9440,1440') for v in self.plan().values()))
         self.assertEqual(self.shader.read_text(),wave)
 
     def test_stock(self):

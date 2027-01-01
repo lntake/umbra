@@ -44,17 +44,18 @@ Select animated wallpaper in the fresh installer. The installer uses its existin
 pinned source checkout to build a second renderer under the user libexec
 directory. Build failure leaves stock Orbit installed. The user service
 runs a short launcher, which replaces itself with the selected renderer.
-It uses the original renderer with one display, other shaders, a changed
+It uses the original renderer with one display, unsupported shaders, a changed
 wave file, disabled scaling or unavailable geometry. No permanent shader
 edits, second wallpaper service or machine-specific layout are required.
 
-With multi-monitor scaling enabled and the bundled wave selected, aligned
-displays share a horizontal canvas. Displays above or below use another row.
+With multi-monitor scaling enabled, the bundled `wave.frag` and
+`PS3_Home.frag` share a horizontal canvas across aligned displays. Orbit
+feeds the same row dimensions to native and ShaderToy shaders. The launcher
+leaves both shader files untouched. Displays above or below use another row.
 After moving or reconnecting displays, restart the active renderer with
 `systemctl --user try-restart orbit-wallpaper-engine.service` to recompute
 geometry. Live rearrangement, mixed scaling, rotation and multi-display
-power-saver transitions need hardware testing. The existing single-output
-freeze/resume routine is not extended to multiple displays.
+power-saver transitions need hardware testing.
 
 The multi-output path keeps Noctalia backgrounds mapped for static fallback.
 It leaves the global wallpaper alone. First-login synchronization checks
@@ -71,8 +72,9 @@ If the request remains pending, check `journalctl --user -b -u umbra-orbit-sync.
 and `~/.local/state/umbra-orbit/greeter-request`. After correcting the cause,
 `systemctl --user start umbra-orbit-sync.service` retries a pending request.
 
-Existing installs do not need a reinstall. Keep a working standalone
-wave-rows override. Git updates leave it in place. Do not stack overrides.
+The renderer and launcher must be upgraded together. A checkout update
+alone does not rebuild the binary. Replace the legacy wave-rows drop-in
+only after a successful build. Do not stack overrides.
 For rollback on a **new guided install only**, run this from its checkout in
 Fish. The target check protects the earlier standalone override.
 

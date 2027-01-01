@@ -18,7 +18,7 @@ def patch(text):
         text,n=re.subn(pattern,lambda m:m.group(0)+after,text)
         need(n==1,'Unexpected Orbit code: '+pattern)
     edit(r'struct output_head\s*\{','\n    int32_t logical_x, logical_y; bool have_position;')
-    edit(r'struct output\s*\{','\n    bool have_logical_origin;')
+    edit(r'struct output\s*\{','\n    bool have_logical_origin; int row_width, row_height;')
     edit(r'static void output_head_position\s*\([^{};]*\)\s*\{',r"""
     struct output_head *pos = data;
     pos->logical_x = x;
@@ -35,8 +35,10 @@ def patch(text):
                     snprintf(key, sizeof key, "UMBRA_GEOMETRY_%s", item->name);
                     const char *layout = getenv(key);
                     int left, bottom, height, expected_x, expected_y;
-                    if (!layout || sscanf(layout,"%d,%d,%d,%d,%d",
-                        &left,&bottom,&height,&expected_x,&expected_y)!=5 ||
+                    if (!layout || sscanf(layout,"%d,%d,%d,%d,%d,%d,%d",
+                        &left,&bottom,&height,&expected_x,&expected_y,
+                        &item->row_width,&item->row_height)!=7 ||
+                        item->row_width <= 0 || item->row_height <= 0 ||
                         expected_x != head->logical_x || expected_y != head->logical_y) {
                         fprintf(stderr, "session canvas layout changed: %s\n",item->name);
                         exit(2);
@@ -45,8 +47,8 @@ def patch(text):
                     int canvas_y = bottom - head->logical_y - height;
                     if (!item->have_logical_origin || item->x != canvas_x ||
                         item->y != canvas_y)
-                        fprintf(stderr, "session canvas %s at %d,%d\n",
-                                item->name, canvas_x, canvas_y);
+                        fprintf(stderr, "session canvas %s at %d,%d size %dx%d\n",
+                                item->name, canvas_x, canvas_y, item->row_width, item->row_height);
                     if (item->x != canvas_x || item->y != canvas_y) {
                         item->x = canvas_x;
                         item->y = canvas_y;
@@ -56,6 +58,14 @@ def patch(text):
                     item->have_logical_origin = true;
                 }
 """)
+    # Orbit feeds both native GLSL and ShaderToy from these scaled dimensions.
+    # Each row has its own zero-based origins, so keep its native origin math.
+    for axis, dimension in [('x', 'width'), ('y', 'height')]:
+        extent = f'(app->max_{axis} - app->min_{axis})'
+        original = f'const float virtual_canvas_{dimension} = (float){extent} * coordinate_scale;'
+        need(text.count(original) == 1, 'Unexpected Orbit canvas calculation')
+        value = f'(item->have_logical_origin ? item->row_{dimension} : {extent})'
+        text = text.replace(original, original.replace(extent, value))
     return text
 def find_source(root):
     for tool in ('git','make','cc'):
@@ -138,7 +148,7 @@ def restore():
     need(1<=len(names)<=16 and b==overlay(names),'Edited live override preserved')
     F.unlink()
     # Noctalia watches removal. Avoid IPC to a later login.
-def row_plan(g):
+def row_plan(g, split=True):
     rows=[]
     for n in sorted(g,key=lambda n:(g[n][3],g[n][1],g[n][0],n)):
         x,y,w,h=g[n]
@@ -152,7 +162,7 @@ def row_plan(g):
         if best<0:rows.append([n])
         else:rows[i].append(n)
     out={}
-    for row in rows:
+    for row in (rows if split else [list(g)]):
         left=min(g[n][0] for n in row)
         right=max(g[n][0]+g[n][2] for n in row)
         top=min(g[n][1] for n in row)
@@ -161,30 +171,6 @@ def row_plan(g):
             x,y,w,h=g[n]
             out[n]=(x-left,bottom-y-h,w,h,right-left,bottom-top)
     return out
-
-def row_shader(raw,g):
-    plan=row_plan(g)
-    if len(g)==1:return raw
-    left=min(v[0] for v in g.values())
-    bottom=max(y+h for x,y,w,h in g.values())
-    lines=['    global = gl_FragCoord.xy / u_resolution;']
-    for n,(x,y,w,h) in sorted(g.items()):
-        u,v,_,_,rw,rh=plan[n]
-        if (w,h)==(rw,rh):continue
-        origin=(x-left,bottom-y-h)
-        lines.append('    if (all(lessThan(abs(u_origin - vec2(%d.0, %d.0)), vec2(0.5)))) {'%origin)
-        lines.append('        global = (vec2(%d.0, %d.0) + (gl_FragCoord.xy / u_resolution) * vec2(%d.0, %d.0)) / vec2(%d.0, %d.0);'%(u,v,w,h,rw,rh))
-        lines.append('    }')
-    pattern=r'(?m)^([ \t]*vec2\s+global\s*=\s*\(\s*u_origin\s*\+\s*gl_FragCoord\.xy\s*\)\s*/\s*u_canvas\s*;)'
-    text,count=re.subn(pattern,lambda m:m[1]+'\n'+'\n'.join(lines),raw)
-    need(count==1 and 'uniform vec2 u_resolution' in raw,'Unsupported wave file. Original preserved.')
-    return text
-
-def apply_rows(t,g):
-    for folder in (t/'.config'/NAME/'shaders',t/'.local/share'/NAME):
-        f=folder/'wave.frag'
-        f.write_text(row_shader(f.read_text(),g))
-    print('Wave rows (x, y, width, height, canvas width, canvas height):',row_plan(g),flush=True)
 
 def settings(t):
     wave=shader_root()/'wave.frag'
@@ -219,10 +205,16 @@ def geometry():
         p=o['position'];s=o['logical_size']
         g[o['name']]=(p['x'],p['y'],s['width'],s['height'])
     return g
-def layout_env(g):
-    left=min(x for x,y,w,h in g.values())
-    bottom=max(y+h for x,y,w,h in g.values())
-    return {'UMBRA_GEOMETRY_'+name:f'{left},{bottom},{h},{x},{y}' for name,(x,y,w,h) in g.items()}
+ROW_SHADERS = ('wave.frag', 'PS3_Home.frag')
+
+def layout_env(g, shader):
+    rows = row_plan(g, split=shader in ROW_SHADERS)
+    result = {}
+    for name, (x,y,w,h) in g.items():
+        dx,dy,_,_,rw,rh = rows[name]
+        result['UMBRA_GEOMETRY_'+name] = f'{x-dx},{y+h+dy},{h},{x},{y},{rw},{rh}'
+    return result
+
 A=P/'config/umbriel/config.toml'
 D=P/'orbit'
 SCRIPT=D/'session_orbit.py'
@@ -347,8 +339,8 @@ def render(pid,g):
     need(cmd('noctalia','msg','config-get','wallpaper.enabled')=='true','Global wallpaper disabled')
     with tempfile.TemporaryDirectory(dir=D,prefix='runtime-') as path:
         t=Path(path)
-        env=settings(t);env.update(layout_env(g))
-        if options()['shader']=='wave.frag' and env['ORBIT_WALLPAPER_SCALE_BETWEEN_MONITORS'] not in ('0','false'):apply_rows(t,g)
+        env=settings(t)
+        env.update(layout_env(g, env.get('ORBIT_WALLPAPER_SHADER')))
         src=t/'surfaces.toml';src.write_bytes(overlay(names))
         private=dict(os.environ,**{'NOCTALIA_'+k.upper()+'_HOME':str(P/k) for k in ('config','data','state')})
         sp.run(['noctalia','config','validate',src],env=private,check=True,timeout=10)

@@ -39,9 +39,11 @@ class Tests(unittest.TestCase):
         self.assertEqual(p['a'][4:],(6000,1440))
         self.assertEqual(p['b'][0],2560)
         self.assertEqual(p['c'],(0,0,3440,1440,3440,1440))
-        raw='uniform vec2 u_resolution;\nvec2 global = (u_origin + gl_FragCoord.xy) / u_canvas;'
-        self.assertEqual(orbit['row_shader'](raw,g).count('if (all'),2)
-        self.assertEqual(orbit['row_shader'](raw,{'x':g['a']}),raw)
+        for shader in orbit['ROW_SHADERS']:
+            env = orbit['layout_env'](g, shader)
+            self.assertEqual(env['UMBRA_GEOMETRY_c'], '0,0,1440,0,-1440,3440,1440')
+        env = orbit['layout_env'](g, 'other.frag')
+        self.assertTrue(all(v.endswith(',6000,2880') for v in env.values()))
     def test_power(self):
         select=orbit['select']
         d=dict(shader='a',manual=False,fps=30)

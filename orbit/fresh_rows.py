@@ -30,33 +30,26 @@ def build(source, destination):
 
 
 def plan(api, env, config, data):
-    if (env.get('ORBIT_WALLPAPER_SHADER') != 'wave.frag' or
+    shader = env.get('ORBIT_WALLPAPER_SHADER')
+    if (shader not in api['ROW_SHADERS'] or
             env.get('ORBIT_WALLPAPER_SCALE_BETWEEN_MONITORS') != '1'):
         return None
     g = api['geometry']()
     if len(g) < 2 or set(g) != set(api['outputs']()):
         return None
-    wave = (config / name / 'shaders/wave.frag').read_text()
-    if wave != (data / name / 'wave.frag').read_text():
-        return None
-    return api['row_shader'](wave, g), api['layout_env'](g)
+    if shader == 'wave.frag':
+        wave = (config / name / 'shaders/wave.frag').read_bytes()
+        if wave != (data / name / 'wave.frag').read_bytes():
+            return None
+    return api['layout_env'](g, shader)
 
 
 def launch():
     try:
         job = plan(shared(), os.environ, home / '.config', home / '.local/share')
         if job:
-            text, env = job
-            directory = Path(os.environ['XDG_RUNTIME_DIR']) / 'umbra-wave-rows'
-            directory.mkdir(mode=0o700, exist_ok=True)
-            if directory.is_symlink() or directory.stat().st_uid != os.getuid():
-                raise RuntimeError('Unexpected runtime directory')
-            shader = directory / 'wave.frag'
-            with tempfile.NamedTemporaryFile('w', dir=directory, delete=False) as out:
-                out.write(text)
-            os.replace(out.name, shader)
             binary = lib / name
-            os.execve(binary, [str(binary), str(shader)], dict(os.environ, **env))
+            os.execve(binary, [str(binary)], dict(os.environ, **job))
     except Exception as exc:
         print('Using stock Orbit:', exc, file=sys.stderr, flush=True)
     os.execv(stock, [str(stock)])
