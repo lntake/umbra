@@ -71,6 +71,12 @@ def build(root):
     def git(*args):
         return sp.check_output(['git','--no-replace-objects','-C',repo,*args],timeout=30)
     need(git('rev-parse',REV+'^{commit}').decode().strip()==REV,'Unexpected Orbit revision')
+    paths=git('ls-tree','-r','--name-only',REV).decode().splitlines()
+    waves=[p for p in paths if Path(p).name=='wave.frag']
+    need(len(waves)==1 or 'wave.frag' in waves,'Cannot identify upstream wave.frag')
+    wave=git('show',REV+':'+('wave.frag' if 'wave.frag' in waves else waves[0]))
+    need(b'uniform vec2 u_resolution' in wave,'Unsupported upstream shader')
+    (root/'wave.frag').write_bytes(wave)
     tmp=root/'build';tmp.mkdir()
     for name in git('ls-tree','--name-only',REV).decode().splitlines():
         if name=='Makefile' or name.endswith(('.c','.h')):

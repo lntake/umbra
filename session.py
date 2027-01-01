@@ -117,19 +117,26 @@ def copy_workstation(cu,d):
     print('Outputs copied:',len(outputs.get('output',{})),'Total bindings:',len(keys))
     ensure(all((U/n).read_bytes()==v for n,v in raw.items()),'Host inputs changed during staging')
 
-def wave_shader():
-    name='orbit-wallpaper-engine'
-    return next((x for x in (H/'.local/share'/name/'wave.frag',H/'.config'/name/'shaders/wave.frag') if x.is_file()),None)
+def prerequisites():
+    packages={'git':'git','make':'make','cc':'gcc','pkg-config':'pkgconf'}
+    missing={pkg for tool,pkg in packages.items() if not shutil.which(tool)}
+    try:import PIL.Image
+    except ImportError:missing.add('python-pillow')
+    for lib,pkg in [('wayland-client','wayland'),('wayland-egl','wayland'),('egl','libglvnd'),('glesv2','libglvnd'),('libpng','libpng')]:
+        if not shutil.which('pkg-config') or sp.run(['pkg-config','--exists',lib]).returncode:
+            missing.add(pkg)
+    return sorted(missing)
+
+def dependencies():
+    missing=prerequisites()
+    if missing:
+        sp.run(['/usr/bin/bash',R/'session-deps.sh','install','orbit',*missing],check=True)
+        ensure(not prerequisites(),'Orbit prerequisites still missing')
 
 def choose_orbit():
-    missing=[tool for tool in ('git','make','cc','pkg-config') if not shutil.which(tool)]
-    if not wave_shader():missing.append('wave.frag')
-    try:import PIL.Image
-    except ImportError:missing.append('python-pillow')
-    if missing:
-        print('Private Orbit unavailable. Missing '+', '.join(missing)+'. Using static wallpaper.')
-        return False
-    return confirm('Build private Orbit with horizontal spanning? May download pinned Orbit v0.2.0.',True)
+    if not confirm('Build private Orbit with horizontal spanning? May download pinned Orbit v0.2.0.',True):return False
+    dependencies()
+    return True
 
 def integrate(d,cu,cn,g):
     cfg=cu/'config.toml'
@@ -138,45 +145,7 @@ def integrate(d,cu,cn,g):
     ensure(text.count(tag)==1,'Unknown shell autostart')
     text=text.replace(tag,' NOCTALIA_DATA_HOME='+str(d/'data')+tag)
     power=animated and bool(shutil.which('powerprofilesctl'))
-    if animated:
-        worker=R/'orbit/session_orbit.py'
-        o=runpy.run_path(str(worker))
-        dest=d/'orbit'
-        shaders=dest/'shaders';shaders.mkdir(parents=True)
-        name=o['NAME']
-        wave=wave_shader()
-        ensure(wave,'Missing Orbit wave shader. Choose static or install Orbit first.')
-        shutil.copyfile(wave,shaders/'wave.frag')
-        if extras:
-            for x in (H/'.config'/name/'shaders').glob('*.frag'):
-                if not x.is_symlink() and x.is_file() and x.name!='wave.frag' and re.fullmatch('[A-Za-z0-9_.-]+',x.name):
-                    shutil.copyfile(x,shaders/x.name)
-        opts=[]
-        seed=H/'.config'/name/'config'
-        if seed.is_file():
-            for line in seed.read_text().splitlines():
-                if re.fullmatch(r'ORBIT_WALLPAPER_(PRIMARY|SECONDARY|ERROR|SURFACE|SPEED|PALETTE_STRENGTH|PEAK_BRIGHTNESS)=(#[A-Fa-f0-9]{6}|[0-9.]+)',line):opts.append(line)
-        (dest/'seed').write_text('\n'.join(opts))
-        if power:(dest/'power').touch()
-        shutil.copyfile(worker,dest/worker.name)
-        with tempfile.TemporaryDirectory(dir=d) as tmp:
-            binary=o['build'](Path(tmp))
-            shutil.copy2(binary,dest/name)
-        action='/usr/bin/python -IB '+str(dest/worker.name)
-        starts=tomllib.loads(text)['general']['autostart']+[action+' login']
-        text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
-        ensure(count==1,'Unknown autostart format')
-        binds=cu/'bindings.toml' if (cu/'bindings.toml').exists() else cu/f'bindings/{preset}.toml'
-        used={norm(k) for k in tomllib.loads(binds.read_text())['keybinds']}
-        used.update(norm(k) for k in tomllib.loads(text).get('keybinds',{}))
-        actions={'Mod+Alt+A':'toggle','Mod+Ctrl+Alt+A':'fps'}
-        if o['prepare_native'](dest,H):actions['Mod+Ctrl+W']='settings'
-        if len(list(shaders.glob('*.frag')))>2:actions['Mod+Ctrl+Alt+W']='favorite'
-        if len(list(shaders.glob('*.frag')))>1:actions.update({'Mod+Alt+Left':'prev','Mod+Alt+Right':'next','Mod+Alt+W':'random'})
-        with binds.open('a') as f:
-            for chord,op in actions.items():
-                if norm(chord) in used:print('Preserved existing binding',chord);continue
-                print('\n'+enc(chord)+' = '+enc({'action':'spawn '+action+' '+op+' # Orbit '+op,'repeat':False}),file=f)
+    if animated:text=stage_orbit(d,cu,text,d,preset,extras,power)
     if browser_sync:
         starts=tomllib.loads(text)['general']['autostart']+['/usr/bin/python -IB '+str(d/'browser-accent/sync.py')+' login']
         text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
@@ -186,10 +155,132 @@ def integrate(d,cu,cn,g):
         path = cu/'bindings.toml'
         g['add_keybinds_panel'](path if path.exists() else cu/f'bindings/{preset}.toml', cfg)
     runpy.run_path(str(R/'session_appearance.py'))['shell'](cn,cu,d,g,selected,inherit,power,greeter_sync)
+    fallback(d,d)
     runpy.run_path(str(R/'session_theme.py'))['stage'](d,R,H,browser_sync)
     for f in cu.rglob('*.toml'):tomllib.loads(f.read_text())
     sp.run(['umbriel','config','validate','-c',cfg],check=True,timeout=20)
     print('PASS native configuration checks')
+
+def stage_orbit(d,cu,text,target,preset,extras,power):
+    worker=R/'orbit/session_orbit.py'
+    o=runpy.run_path(str(worker))
+    dest=d/'orbit'
+    shaders=dest/'shaders';shaders.mkdir(parents=True)
+    name=o['NAME']
+    if extras:
+        for x in (H/'.config'/name/'shaders').glob('*.frag'):
+            if not x.is_symlink() and x.is_file() and x.name!='wave.frag' and re.fullmatch('[A-Za-z0-9_.-]+',x.name):
+                shutil.copyfile(x,shaders/x.name)
+    opts=[]
+    seed=H/'.config'/name/'config'
+    if seed.is_file():
+        for line in seed.read_text().splitlines():
+            if re.fullmatch(r'ORBIT_WALLPAPER_(PRIMARY|SECONDARY|ERROR|SURFACE|SPEED|PALETTE_STRENGTH|PEAK_BRIGHTNESS)=(#[A-Fa-f0-9]{6}|[0-9.]+)',line):opts.append(line)
+    (dest/'seed').write_text('\n'.join(opts))
+    if power:(dest/'power').touch()
+    shutil.copyfile(worker,dest/worker.name)
+    with tempfile.TemporaryDirectory(dir=d) as tmp:
+        binary=o['build'](Path(tmp))
+        shutil.copy2(binary,dest/name)
+        shutil.copyfile(Path(tmp)/'wave.frag',shaders/'wave.frag')
+    action='/usr/bin/python -IB '+str(target/'orbit'/worker.name)
+    starts=tomllib.loads(text)['general']['autostart']+[action+' login']
+    text,count=re.subn(r'(?m)^([ \t]*autostart[ \t]*=[ \t]*)\[.*\][ \t]*$',lambda m:m[1]+json.dumps(starts),text)
+    ensure(count==1,'Unknown autostart format')
+    binds=cu/'bindings.toml' if (cu/'bindings.toml').exists() else cu/f'bindings/{preset}.toml'
+    used={norm(k) for k in tomllib.loads(binds.read_text())['keybinds']}
+    used.update(norm(k) for k in tomllib.loads(text).get('keybinds',{}))
+    actions={'Mod+Alt+A':'toggle','Mod+Ctrl+Alt+A':'fps'}
+    if o['prepare_native'](dest,H):actions['Mod+Ctrl+W']='settings'
+    if len(list(shaders.glob('*.frag')))>2:actions['Mod+Ctrl+Alt+W']='favorite'
+    if len(list(shaders.glob('*.frag')))>1:actions.update({'Mod+Alt+Left':'prev','Mod+Alt+Right':'next','Mod+Alt+W':'random'})
+    with binds.open('a') as f:
+        for chord,op in actions.items():
+            if norm(chord) in used:print('Preserved existing binding',chord);continue
+            print('\n'+enc(chord)+' = '+enc({'action':'spawn '+action+' '+op+' # Orbit '+op,'repeat':False}),file=f)
+    return text
+
+def fallback(d,target):
+    # Generate a small static gradient using only the standard library.
+    import struct,zlib
+    cfg=d/'config/noctalia/config.toml'
+    text=cfg.read_text()
+    if tomllib.loads(text).get('wallpaper',{}).get('default',{}).get('path')!='color:#241738':return
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+    pixels=b''.join(bytes([0])+bytes([36+y//8,23+y//9,56+y//5])*256 for y in range(256))
+    image=bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',256,256,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(pixels))+chunk(b'IEND',b'')
+    path=d/'umbra-fallback.png'
+    with path.open('xb') as f:f.write(image)
+    text,n=re.subn(r'(?m)^([ \t]*path[ \t]*=[ \t]*)"color:#241738"',lambda m:m[1]+enc(str(target/path.name)),text)
+    ensure(n==1 and tomllib.loads(text)['wallpaper']['default']['path']==str(target/path.name),'Unexpected wallpaper configuration')
+    cfg.write_text(text)
+
+def retrofit():
+    ensure(not present(drop),'Log out of Umbra and run from KDE.')
+    if present(lock):
+        guard=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    ensure(P.resolve()==P and P.stat().st_uid==os.getuid() and not present(P/'orbit'),'Existing Orbit or unexpected profile')
+    manifest=P/'manifest.json'
+    m=json.loads(manifest.read_text())
+    ensure(m['rev']==REV and m['slot']==ID,'Unknown profile')
+    cu=Path('config/umbriel')
+    cfg=cu/'config.toml'
+    bindings=[x for x in [cu/'bindings.toml',cu/'bindings/personal.toml',cu/'bindings/standard.toml'] if (P/x).is_file()]
+    ensure(len(bindings)==1,'Ambiguous bindings')
+    bind=bindings[0]
+    nc=Path('config/noctalia/config.toml')
+    paths=[bind,nc,cfg,Path('manifest.json')]
+    for x in paths:
+        ensure((P/x).resolve()==P/x and (P/x).stat().st_uid==os.getuid(),'Unsafe path '+str(x))
+    dependencies()
+    with tempfile.TemporaryDirectory(dir=P.parent) as tmp:
+        d=Path(tmp)
+        originals={x:(P/x).read_bytes() for x in paths}
+        for x,data in originals.items():
+            (d/x).parent.mkdir(parents=True,exist_ok=True)
+            (d/x).write_bytes(data)
+        text=originals[cfg].decode()
+        ensure('session_orbit.py' not in text,'Existing Orbit startup')
+        shell=tomllib.loads((d/nc).read_text())
+        power=bool(shutil.which('powerprofilesctl')) and 'hooks' not in shell
+        if power:
+            with (d/nc).open('a') as f:
+                hook='/usr/bin/python -IB '+str(P/'orbit/session_orbit.py')+' power'
+                print('\n[hooks]\npower_profile_changed = '+enc(hook),file=f)
+        text=stage_orbit(d,d/cu,text,P,bind.stem,False,power)
+        (d/cfg).write_text(text)
+        fallback(d,P)
+        for x in (cfg,nc,bind):tomllib.loads((d/x).read_text())
+        updates=inventory(d)
+        for k,v in updates.items():
+            if k not in m['files'] or m['files'][k]==digest(originals.get(Path(k),b'')):
+                m['files'][k]=v
+        (d/'manifest.json').write_text(json.dumps(m))
+        new=[Path('orbit')]
+        if (d/'umbra-fallback.png').exists():new.append(Path('umbra-fallback.png'))
+        ensure(all(not present(P/x) for x in new) and all((P/x).read_bytes()==data for x,data in originals.items()),'Profile changed during build')
+        backup=Path(tempfile.mkdtemp(prefix='umbra-before-orbit-',dir=P.parent))
+        print('Backup:',backup)
+        for x,data in originals.items():
+            (backup/x).parent.mkdir(parents=True,exist_ok=True)
+            (backup/x).write_bytes(data)
+        moved=[]
+        try:
+            for x in new+paths:
+                (d/x).replace(P/x)
+                moved.append(x)
+            env=dict(os.environ,**{'NOCTALIA_'+k.upper()+'_HOME':str(P/k) for k in ('config','data','state')})
+            sp.run(['noctalia','config','validate',P/nc.parent],env=env,check=True,timeout=25)
+            sp.run(['umbriel','config','validate','-c',P/cfg],check=True,timeout=20)
+        except BaseException:
+            for x in reversed(moved):
+                if x in new:(P/x).rename(backup/x)
+                else:(backup/x).replace(P/x)
+            raise
+    print('Private Orbit installed. Sign into',ID,'and check animation.')
+
 def inventory(d):
     files={}
     for p in d.rglob('*'):
@@ -418,6 +509,7 @@ def main():
         ensure(not (P/'browser-accent/restore.json').exists(),'Browser colour restoration pending. Run python -IB '+str(P/'browser-accent/sync.py')+' restore after logout')
         return uninstall()
     ensure(all(registered(p,b) for p,b in artifacts().items()),'Changed registration')
+    if mode=='orbit' and args[2]=='install':return retrofit()
     if mode=='verify':
         status()
         pid=ctl('show','umbriel.service','-p','MainPID','--value')
@@ -439,7 +531,11 @@ def main():
         print('PASS profile isolation',ID)
         if (P/'config/noctalia/zzz-umbra-theme.toml').exists():
             runpy.run_path(str(R/'session_theme.py'))['verify'](P,R)
-        if not (P/'orbit').is_dir():return
+        if not (P/"orbit").is_dir():
+            wallpaper=sp.check_output(["noctalia","msg","wallpaper-get"],text=True,timeout=10).strip()
+            ensure(wallpaper.startswith("color:") or Path(wallpaper).is_file(),"Check static wallpaper assignment")
+            print("Static wallpaper assignment:",wallpaper)
+            return
     ensure((P/'orbit/session_orbit.py').is_file(),'No private Orbit installation for '+ID+'. This is a static profile.')
     op='status' if mode=='verify' else args[2]
     ensure(op in ('list','favorite','settings','use','status','toggle','fps','prev','next','random','on','off'),'Unknown action')

@@ -97,7 +97,7 @@ changes=$(git status --porcelain)
 [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" && ${XDG_DATA_HOME:-$HOME/.local/share} == "$HOME/.local/share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" ]] || die 'This trial uses standard XDG directories.'
 [[ ! -e /etc/greetd/config.toml && ! -L /etc/greetd/config.toml ]] ||
     die 'Existing greetd configuration preserved. Use docs/portable-deployment.md.'
-[[ ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/config.toml ]] ||
+[[ ! -e "$HOME/.config/umbriel/config.toml" && ! -L "$HOME/.config/umbriel/config.toml" ]] ||
     die 'Existing desktop detected. Use docs/portable-deployment.md.'
 check_login() {
     local dm
@@ -310,6 +310,8 @@ if [[ $orbit == yes ]]; then
     GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch v0.2.0 https://github.com/CleanShirtUK/orbit-wallpaper-engine.git "$src"
     [[ $(git -C "$src" rev-parse HEAD) == dfbf5e24a42b6bf2af586b8286e2648dbb2b7420 ]] || die 'Orbit release mismatch.'
 fi
+# gio launches the selected Helium desktop entry.
+if [[ $browser == helium ]]; then packages+=(glib2); fi
 stage='package installation'
 sudo pacman -Syu --needed --noconfirm -- "${packages[@]}"
 stage='session checks'

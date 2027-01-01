@@ -85,3 +85,12 @@ esac''')
     def test_transaction_failed(self):
         self.invoke(ok=False,SUDO_RC='1')
         self.assertNotIn('systemctl',self.log.read_text())
+
+    def test_orbit_transaction(self):
+        for package in ('--overwrite','unrelated'):
+            self.invoke('orbit',options=(package,),ok=False)
+        self.assertFalse(self.log.exists())
+        self.invoke('orbit',options=('gcc',),PLAN='gcc\ninstalled',ok=False)
+        self.assertNotIn('sudo',self.log.read_text())
+        self.invoke('orbit',options=('make','libpng'),PLAN='make\nlibpng')
+        self.assertTrue(self.log.read_text().endswith('pacman -S --needed -- make libpng\n'))

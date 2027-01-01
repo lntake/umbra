@@ -5,11 +5,15 @@ R=Path(__file__).resolve().parents[1]
 orbit=runpy.run_path(str(R/'orbit/session_orbit.py'))
 slots=runpy.run_path(str(R/'session_slots.py'))['slots']
 class Tests(unittest.TestCase):
-    def test_no_wave_skips_private_build(self):
-        with tempfile.TemporaryDirectory() as h,patch('builtins.input',side_effect=AssertionError):
-            fn=runpy.run_path(str(R/'session.py'))['choose_orbit']
+    def test_no_wave_offers_private_build(self):
+        fn=runpy.run_path(str(R/'session.py'))['choose_orbit']
+        with tempfile.TemporaryDirectory() as h,patch('builtins.input',side_effect=['n','y']):
             fn.__globals__['H']=Path(h)
+            calls=[]
+            fn.__globals__['dependencies']=lambda:calls.append(True)
             self.assertFalse(fn())
+            self.assertTrue(fn())
+            self.assertEqual(calls,[True])
 
     def test_media_without_visualizer(self):
         media=runpy.run_path(str(R/'session_appearance.py'))['media']
@@ -53,11 +57,11 @@ class Tests(unittest.TestCase):
             self.assertEqual(slots(h,h)[1],'umbra-2')
             (d/'umbra-2.desktop').symlink_to('absent')
             self.assertEqual(slots(h,h)[1],'umbra-3')
-    def cycle(self,fail=False,edit=False,animated=False,full=False,extra=None,preset="standard"):
+    def cycle(self,fail=False,edit=False,animated=False,full=False,extra=None,preset="standard",layout="us",browser=False,greeter=False,power=True,shaders=0):
         with tempfile.TemporaryDirectory() as t:
             h=Path(t)
             s=runpy.run_path(str(R/'session.py'))['main'].__globals__
-            s.update(preset=preset,H=h,U=h/'original',drop=h/'drop',lock=h/'lock',animated=animated,extras=False,selected=[],inherit=extra is not False,check=lambda:None,ctl=lambda *a:'',own=lambda p,b:p.read_bytes()==b,sudo=lambda *a:a[-1].unlink())
+            s.update(keyboard_layout=layout,browser_sync=browser,greeter_sync=greeter,preset=preset,H=h,U=h/'original',drop=h/'drop',lock=h/'lock',animated=animated,extras=bool(shaders),selected=[],inherit=extra is not False,check=lambda:None,ctl=lambda *a:'',own=lambda p,b:p.read_bytes()==b,sudo=lambda *a:a[-1].unlink())
             previous=[]
             if full:
                 entries=h/'usr/share/wayland-sessions'
@@ -88,9 +92,15 @@ class Tests(unittest.TestCase):
                 if fail and p==s['D']:raise OSError('injected')
                 p.write_bytes(b)
             s['register']=register
-            wave=h/'.local/share/orbit-wallpaper-engine/wave.frag'
-            wave.parent.mkdir(parents=True)
-            wave.write_text('test')
+            def build(root):
+                (root/'wave.frag').write_text('upstream')
+                binary=root/'renderer'
+                binary.write_text('fixture')
+                return binary
+            if shaders:
+                folder=h/'.config/orbit-wallpaper-engine/shaders'
+                folder.mkdir(parents=True)
+                for i in range(shaders):(folder/f'{i}.frag').write_text('extra')
             if full:
                 (u/'bindings.toml').write_text('[keybinds]\n"Mod+Return"="spawn alacritty"')
                 with (u/'config.toml').open('a') as f:f.write('[include.optional]\nfiles=["noctalia.toml"]\n[keybinds]\n"Mod+WheelUp"="workspace-previous"\n')
@@ -100,9 +110,9 @@ class Tests(unittest.TestCase):
             original=runpy.run_path
             def load(path,*a,**kw):
                 api=original(path,*a,**kw)
-                if Path(path).name=='session_orbit.py':api['build']=lambda _:wave
+                if Path(path).name=='session_orbit.py':api['build']=build
                 return api
-            with patch('shutil.which',return_value='/fake'),patch.object(runpy,'run_path',load),patch.object(sp,'run'),patch.object(sp,'check_output',return_value=b'[widget.workspaces]\nhide_when_empty=true\n[widget.tray]\ndrawer=true\ndetached_panel=true\ndrawer_background_opacity=0.75\npeek=false\npinned=[]'):
+            with patch('shutil.which',side_effect=lambda name:None if name=='powerprofilesctl' and not power else '/fake'),patch.object(runpy,'run_path',load),patch.object(sp,'run'),patch.object(sp,'check_output',return_value=b'[widget.workspaces]\nhide_when_empty=true\n[widget.tray]\ndrawer=true\ndetached_panel=true\ndrawer_background_opacity=0.75\npeek=false\npinned=[]'):
                 if extra is True:
                     with self.assertRaisesRegex(RuntimeError,'Extra Umbriel includes.*decline settings import'):
                         s['install']()
@@ -118,7 +128,7 @@ class Tests(unittest.TestCase):
                     self.assertEqual(shell['lockscreen']['transition'],['fade'])
                     self.assertEqual(shell['lockscreen']['transition_duration'],300)
                     self.assertIs(shell['widget']['audio_visualizer']['show_when_idle'],True)
-                    self.assertEqual(shell.get('shell',{}).get('greeter_sync'),{'auto_sync':True} if full else None)
+                    self.assertEqual(shell.get('shell',{}).get('greeter_sync'),{'auto_sync':True} if full or greeter else None)
                     if extra is False:
                         self.assertEqual(shell['shell']['launcher'],dict(layout='simple',categories=False,compact=True,app_grid=False))
                         cu=s['P']/'config/umbriel'
@@ -139,6 +149,14 @@ class Tests(unittest.TestCase):
                         self.assertNotIn('layout',config)
                         self.assertEqual(config['input']['cursor'],{'size':24,'follows_focus':True})
                         self.assertEqual(config['input']['focus']['follows_mouse'],'sloppy')
+                    self.assertTrue(Path(shell['wallpaper']['default']['path']).read_bytes().startswith(b'\x89PNG'))
+                    self.assertEqual('power_profile_changed' in shell.get('hooks',{}),animated and power)
+                    self.assertEqual((s['P']/'orbit').exists(),animated)
+                    self.assertEqual('browser-accent/sync.py login' in str(config),browser or full)
+                    if extra is False:self.assertEqual(config['input']['keyboard']['layout'],layout)
+                    if animated:
+                        self.assertEqual((s['P']/'orbit/shaders/wave.frag').read_text(),'upstream')
+                        self.assertEqual(len(list((s['P']/'orbit/shaders').glob('*.frag'))),3 if full else shaders+1)
                     if animated:
                         c=s['P']/'config/umbriel'
                         self.assertIn('session_orbit.py login',(c/'config.toml').read_text())
@@ -184,3 +202,13 @@ class Tests(unittest.TestCase):
     def test_rollback(self):self.cycle(True)
     def test_preserve(self):self.cycle(edit=True)
 if __name__=='__main__':unittest.main()
+
+
+class OptionMatrix(unittest.TestCase):
+    def test_alongside(self):
+        from itertools import product
+        profiles=[(False,p,l) for p in ('standard','personal') for l in ('us','se')]+[(None,'standard','us')]
+        orbit_modes=[(False,False,0)]+[(True,p,n) for p,n in product((False,True),range(3))]
+        for (extra,preset,layout),browser,greeter,(animated,power,shaders) in product(profiles,(False,True),(False,True),orbit_modes):
+            with self.subTest(case=(extra,preset,layout,browser,greeter,animated,power,shaders)):
+                Tests.cycle(self,extra=extra,preset=preset,layout=layout,browser=browser,greeter=greeter,animated=animated,power=power,shaders=shaders)

@@ -8,7 +8,15 @@ missing=()
 need() {
     if ! command -v "$1" >/dev/null; then missing+=("$2"); fi
 }
-if [[ $profile == bootstrap ]]; then
+if [[ $profile == orbit ]]; then
+    shift 2
+    for package in "$@"; do
+        case $package in
+            git|make|gcc|pkgconf|python-pillow|wayland|libglvnd|libpng) missing+=("$package") ;;
+            *) echo "Unexpected Orbit dependency" >&2; exit 2 ;;
+        esac
+    done
+elif [[ $profile == bootstrap ]]; then
     [[ -x /usr/bin/python ]] || missing+=(python)
 else
     if [[ ! -x /usr/bin/start-umbriel || ! -x /usr/bin/umbriel ||
