@@ -32,6 +32,29 @@ def merge(*tables):
 
 
 class Presets(unittest.TestCase):
+    def test_route_parity(self):
+        import runpy
+        from itertools import product
+        layout_keys = runpy.run_path(str(ROOT.parent/'guided.py'))['layout_bindings']
+        wheel = runpy.run_path(str(ROOT.parent/'session_theme.py'))['wheel']
+        expected = {
+            'Mod+WheelUp': 'window-focus-left', 'Mod+WheelDown': 'window-focus-right',
+            'Mod+Shift+WheelUp': 'workspace-previous', 'Mod+Shift+WheelDown': 'workspace-next',
+            'Mod+Ctrl+WheelUp': 'zoom-in', 'Mod+Ctrl+WheelDown': 'zoom-out',
+        }
+        for preset, layout in product(('standard','personal'), ('us','se')):
+            with self.subTest(preset=preset, layout=layout):
+                raw = (BASE/f'bindings/{preset}.toml').read_text()
+                fresh = layout_keys(raw, preset, layout)
+                main = (BASE/'config.toml').read_text()
+                private, config = wheel(fresh, main)
+                def bindings(text, config):
+                    return merge(tomllib.loads(text)['keybinds'],
+                                 tomllib.loads(config).get('keybinds', {}))
+                keys = bindings(fresh, main)
+                self.assertEqual(keys, bindings(private.decode(), config.decode()))
+                self.assertEqual({k:v for k,v in keys.items() if 'wheel' in k.lower()}, expected)
+
     def test_conflict(self):
         with self.assertRaises(ValueError):
             merge({"Mod+Alt+Left": "a"}, {"Alt+Super+LEFT": "b"})
@@ -67,7 +90,7 @@ class Presets(unittest.TestCase):
         for key in media:
             self.assertEqual(standard[key], personal[key])
             self.assertTrue(personal[key]["allow_when_locked"])
-        for key in (legacy.keys() & personal.keys()) - media - {"Mod+0"}:
+        for key in (legacy.keys() & personal.keys()) - media - {"Mod+0", "Mod+WheelUp", "Mod+WheelDown"}:
             self.assertEqual(legacy[key], personal[key])
 
     def test_personal_shortcuts(self):
@@ -120,7 +143,7 @@ class Presets(unittest.TestCase):
                         dest.write_bytes((BASE / name).read_bytes())
                         tables.append(load(dest)["keybinds"])
                     keys = merge(*tables)
-                    self.assertEqual(len(keys), (102 if preset == "standard" else 105) + 6 * orbit)
+                    self.assertEqual(len(keys), (104 if preset == "standard" else 107) + 6 * orbit)
                     self.assertEqual(keys["Mod+Ctrl+Left"], "column-focus-tab-previous")
                     self.assertEqual(keys["Mod+Ctrl+Right"], "column-focus-tab-next")
                     self.assertEqual(keys["Mod+Shift+K"], "cheatsheet-toggle")

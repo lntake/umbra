@@ -28,7 +28,7 @@ Both offer Alt+Tab and Alt+Shift+Tab switching, Print for annotation,
 Super+Ctrl+Tab for the last workspace and Super+O for pinning.
 Use Super+Ctrl+Shift+arrows to move a window to another output and
 Super+Alt+Shift+arrows to move the workspace. Test with adjacent outputs.
-Super+R and Super+Shift+R cycle sizes. Super+Ctrl+wheel zooms.
+Super+R and Super+Shift+R cycle sizes. Super+wheel focuses the adjacent window. Super+Shift+wheel changes workspaces. Super+Ctrl+wheel zooms.
 
 Standard selects workspace 10 with Super+0. Personal uses Super+Alt+0.
 Both move a window there with Super+Shift+0. Choose the keyboard layout
